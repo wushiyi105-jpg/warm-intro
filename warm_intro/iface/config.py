@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Warm Intro",
+  "scope": "local",
   "slug": "warm-intro",
   "pkg": "warm_intro",
   "cn": "引荐台",
