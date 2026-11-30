@@ -9,7 +9,7 @@
 - 联系方式只由 `contact_block()` 在双方同意且草稿有效时进入草稿页与 `drafts/*.md`；成员列表/详情、配对队列/详情和普通 CSV 只显示掩码。修复最初 `match_card` 把完整联系方式放进工作台卡片的泄漏。
 - 扩展 AI 助手为 `terms` / `intro` 双任务；模型不接收联系方式，模型输出中的邮箱/电话会被正则替换。
 - 新增 `/health`，返回版本、成员、配对、有效草稿和解锁数。
-- 新增真实导出 `examples/`：`intro-queue.csv`、`members.csv`、`consents.csv`、`drafts/index.csv`、`drafts/D-001.md`、`check.json`、`README.txt`、`SHA256SUMS.txt` 和确定性 `warm-intro-pack.zip`。
+- 新增真实导出 `examples/`：`intro-queue.csv`、`members.csv`、`consents.csv`、`drafts/index.csv`、`drafts/D-001.md`、`check.json`、`README.txt`、`SHA256SUMS.txt` 和固定顺序/时间戳、同环境可重复的 `warm-intro-pack.zip`。
 - 新增 Dockerfile、Docker health、Python 3.10/3.12 CI、mypy、coverage 门槛、空库迁移、导出断言、GHCR 和 Release 流程。
 - 依赖升级到 `cryptography 50.0.2` / `pytest 9.2.0`，`pip-audit` 无已知漏洞；CI 增加依赖审计。
 - 新增 22 张同构建 Playwright/Chromium 截图、`assets/shots-metrics.json` 和 `assets/demo.gif`；真实浏览器表单路径覆盖成员登记、W-005 复核、双方同意、D-002 生成与工作台掩码。

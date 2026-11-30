@@ -54,7 +54,7 @@ uv run python -m warm_intro demo
 4. **Record consent separately** `/app/matches/{id}/consent`: two independent forms for A/B, with pending, yes, no and withdrawn. Every change increments the match revision; a stale page gets a 409.
 5. **Generate a draft** `/app/matches/{id}/draft`: allowed only when both sides said yes, terms are active and the match is not closed. The draft can be read, copied, downloaded as `.md` or printed.
 6. **Revoke and revisit** `/app/drafts/{id}/revoke`: revoking a draft, declining or withdrawing closes the match, invalidates the draft and hides contact details. History remains readable.
-7. **Export** `/app/exports`: individual CSV/Markdown files, `check.json`, `SHA256SUMS.txt` and a deterministic ZIP. `intro-queue.csv`, `members.csv` and `consents.csv` contain no full contact details.
+7. **Export** `/app/exports`: individual CSV/Markdown files, `check.json`, `SHA256SUMS.txt` and a ZIP with fixed order/timestamps that repeats byte-for-byte in the same environment. `intro-queue.csv`, `members.csv` and `consents.csv` contain no full contact details.
 
 ## Real exports
 
@@ -70,7 +70,7 @@ examples/
   check.json               counts, state distribution, pending queues and privacy policy
   README.txt               file guide
   SHA256SUMS.txt
-  warm-intro-pack.zip      deterministic archive with fixed order and timestamps
+  warm-intro-pack.zip      archive with fixed order/timestamps; repeatable in the same environment
 ```
 
 ## Privacy and consent boundary

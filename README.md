@@ -55,7 +55,7 @@ uv run python -m warm_intro seed --reset
 4. **分别记录意愿** `/app/matches/{id}/consent`：A/B 两个独立表单，状态为待回应、同意、拒绝、撤回；每次记录递增配对版本，旧页面提交返回 409。
 5. **生成草稿** `/app/matches/{id}/draft`：只有双方都同意、条款仍有效、配对未关闭时才允许；生成后在 `/app/drafts/{id}` 阅读、复制全文、下载 `.md` 或打印。
 6. **撤回与回访** `/app/drafts/{id}/revoke`：撤回草稿或任一方改为拒绝/撤回后，配对关闭、草稿失效、联系方式不再显示；成员页和配对页仍可回看历史。
-7. **导出** `/app/exports`：下载逐文件 CSV/Markdown、`check.json`、`SHA256SUMS.txt` 和确定性 ZIP；`intro-queue.csv`、`members.csv`、`consents.csv` 不含完整联系方式。
+7. **导出** `/app/exports`：下载逐文件 CSV/Markdown、`check.json`、`SHA256SUMS.txt` 和固定顺序/时间戳、同环境可重复的 ZIP；`intro-queue.csv`、`members.csv`、`consents.csv` 不含完整联系方式。
 
 ## 真实产物
 
@@ -71,7 +71,7 @@ examples/
   check.json               计数、状态分布、待复核/待征询和隐私边界
   README.txt               文件说明
   SHA256SUMS.txt
-  warm-intro-pack.zip      固定文件顺序与时间戳的确定性归档
+  warm-intro-pack.zip      固定文件顺序与时间戳、同环境可重复的归档
 ```
 
 `check.json` 的 `contact_policy` 原文是：只有双方同意且草稿有效的引荐稿包含联系方式；队列、成员和同意导出只含掩码。
