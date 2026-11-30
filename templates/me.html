@@ -2,7 +2,12 @@
 {% block title %}个人主页 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">个人主页</span><h1>{{ settings.display_name }}</h1><p class="deck">本机身份。只有自己能打开这份记录与设置。</p></section>
-  <section class="pad"><label class="kv"><b>身份</b><span>{{ settings.display_name }}</span></label><label class="kv"><b>默认单位</b><span>{{ settings.unit }}</span></label><a class="btn ghost" href="/app/settings">编辑设置</a></section>
+  <section class="page-head compact"><div><span class="rule">ME / 本机身份</span><h1>{{ settings.display_name }}</h1><p class="deck">{{ settings.unit }} · Asia/Shanghai。这里显示最近几份草稿和本机入口。</p></div><a class="btn ghost" href="/app/settings">设置</a></section>
+  <div class="detail-grid">
+    <section class="panel"><div class="panel-head"><div><span class="eyebrow">最近草稿</span><h2>可复制的结果</h2></div><a class="textlink" href="/app/drafts">全部 →</a></div>
+      <div class="draft-list-mini">{% for draft in drafts %}<a href="/app/drafts/{{ draft.id }}"><span class="mono">{{ draft.id }}</span><span>{{ draft.subject }}</span><em class="badge muted">{{ draft.status }}</em></a>{% else %}<p class="empty">还没有草稿。</p>{% endfor %}</div>
+    </section>
+    <aside class="side-card"><span class="eyebrow">快捷入口</span><h3>今天</h3><ul class="plain-list"><li><a href="/app">待征询的配对</a></li><li><a href="/app/members">成员档案</a></li><li><a href="/app/exports">导出快照</a></li><li><a href="/help">帮助与恢复</a></li></ul></aside>
+  </div>
 </main>
 {% endblock %}

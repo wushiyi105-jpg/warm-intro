@@ -1,142 +1,568 @@
-"""FastAPI + Jinja 页面装配。"""
+"""FastAPI + Jinja 页面装配：引荐工作台、成员、配对、意愿、草稿和导出。"""
 from __future__ import annotations
 
 import csv
 import io
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from warm_intro.adapters.db import init_db, store
+from warm_intro.adapters import db
 from warm_intro.adapters.model_api import OpenAICompatibleClient
-from warm_intro.app.assistant import generate_draft
+from warm_intro.app import service
+from warm_intro.app.assistant import generate_intro_draft, generate_terms_draft
 from warm_intro.app.service import execute
-from warm_intro.domain.reconcile import DomainError
+from warm_intro.domain._base import DomainError, NotFound, RevisionConflict
+from warm_intro.domain.intro import TOPIC_VOCAB
+from warm_intro.domain.reconcile import DomainError as LegacyDomainError
 from warm_intro.iface.config import PRODUCT
 from warm_intro.iface.settings_store import SettingsError, SettingsStore
 from warm_intro.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
-SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "warm-intro"
-KIND = PRODUCT.get("kind") or SLUG
-settings_store = SettingsStore(SETTINGS_PATH)
+SLUG = str(PRODUCT.get("slug") or "warm-intro")
+settings_store = SettingsStore(SETTINGS_PATH, default_unit="城南共创社")
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
 
-app = FastAPI(title=PRODUCT["name"])
+LEGACY_FIELDS: list[dict[str, Any]] = [
+    {"name": "members", "label": "成员（id,name,offers,needs,contact）", "rows": 10},
+    {"name": "consents", "label": "同意（pair,side,status）", "rows": 8},
+]
+LEGACY_SAMPLE = {
+    "members": "id,name,offers,needs,contact\nM1,阿岚,品牌设计,找场地,m1@example.com\nM2,小何,活动场地,找设计,m2@example.com\nM3,老周,摄影,找文案,m3@example.com\nM4,小林,文案,找摄影,m4@example.com",
+    "consents": "pair,side,status\nM1-M2,M1,yes\nM1-M2,M2,no\nM4-M3,M4,yes\nM4-M3,M3,yes",
+}
+
+app = FastAPI(title=str(PRODUCT["name"]))
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
-init_db()
+db.init_db()
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    """容器与 CI 的健康检查：版本和种子计数必须可核对。"""
+    counts = db.summary_counts()
+    return {
+        "status": "ok",
+        "version": PRODUCT["version"],
+        "members": counts["members"],
+        "matches": counts["matches"],
+        "drafts": counts["active_drafts"],
+        "contact_unlocked": counts["contact_unlocked"],
+    }
 
 
 def load_settings() -> dict[str, Any]:
     return settings_store.read()
 
 
-def save_settings(display_name: str, unit: str) -> None:
-    settings_store.save_profile(display_name, unit)
-
-
 def build_model_client(config: dict[str, str]) -> ModelClient:
     return OpenAICompatibleClient(
-        config["base_url"],
-        config["model"],
-        config["api_key"],
+        config["base_url"], config["model"], config["api_key"],
         ROOT / "prompts" / f"{SLUG}_extract.md",
     )
 
 
-def _save_draft(text: str) -> dict[str, Any]:
-    config = settings_store.ai_config()
-    if config is None:
-        raise SettingsError("尚未保存完整的 Base URL、模型名和 Key")
-    draft = generate_draft(text, build_model_client(config), PRODUCT["fields"], config["model"])
-    draft_id = uuid4().hex[:12]
-    store.save("assistant-draft", "draft", draft["fields"], draft, draft_id)
-    draft["draft_id"] = draft_id
-    return draft
+def _page(request: Request, template: str, context: dict[str, Any] | None = None,
+          status_code: int = 200) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(request, template, context or {}, status_code=status_code)
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _conflict(request: Request, exc: RevisionConflict, back: str) -> HTMLResponse:
+    return _page(request, "409.html", {"message": str(exc), "back": back}, status_code=409)
+
+
+async def _member_values(request: Request) -> dict[str, Any]:
+    form = await request.form()
+    return {
+        "name": str(form.get("name", "")),
+        "role": str(form.get("role", "")),
+        "organization": str(form.get("organization", "")),
+        "email": str(form.get("email", "")),
+        "phone": str(form.get("phone", "")),
+        "contact_note": str(form.get("contact_note", "")),
+        "offers_text": str(form.get("offers_text", "")),
+        "needs_text": str(form.get("needs_text", "")),
+        "offer_tags": form.getlist("offer_tags"),
+        "need_tags": form.getlist("need_tags"),
+        "source_note": str(form.get("source_note", "成员自填")),
+    }
+
+
+def _base_revision(value: str) -> int:
+    try:
+        return max(1, int(value))
+    except (TypeError, ValueError) as exc:
+        raise DomainError("版本号无效，请刷新页面") from exc
+
+
+def _assistant_context(match: dict[str, Any]) -> dict[str, Any]:
+    """给模型的上下文只有公开议题和双方原话，没有邮箱、电话或掩码。"""
+    a, b = match["a"], match["b"]
+    return {
+        "match_id": match["id"],
+        "shared_topics": match.get("shared_topics", []),
+        "members": [
+            {"name": a.get("name"), "role": a.get("role"), "organization": a.get("organization"),
+             "offers_text": match["ta"].get("offers_text"), "needs_text": match["ta"].get("needs_text")},
+            {"name": b.get("name"), "role": b.get("role"), "organization": b.get("organization"),
+             "offers_text": match["tb"].get("offers_text"), "needs_text": match["tb"].get("needs_text")},
+        ],
+        "rationale": match.get("rationale", []),
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
-    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
-
-
-@app.get("/app", response_class=HTMLResponse)
-def workbench(request: Request):
-    draft = None
-    vals = {}
-    draft_id = request.query_params.get("draft")
-    if draft_id:
-        rec = store.get(draft_id)
-        if rec and rec["kind"] == "assistant-draft":
-            draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("warm-intro", 6), "draft": draft, "error": None,
+    data = service.dashboard()
+    featured = next((row for row in data["matches"] if row["state"] == "reviewed"), None)
+    if featured is None:
+        featured = data["matches"][0] if data["matches"] else None
+    return _page(request, "landing.html", {
+        "data": data, "featured": featured, "counts": data["counts"],
     })
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
+@app.get("/app", response_class=HTMLResponse)
+def workbench(request: Request, state: str = "all", scanned: int = 0):
+    data = service.dashboard()
+    matches = data["matches"]
+    if state in ("proposed", "reviewed", "ready", "drafted", "declined", "withdrawn"):
+        matches = [row for row in matches if row["state"] == state]
+    return _page(request, "workbench.html", {
+        "data": data, "matches": matches, "state": state, "scanned": scanned,
+        "counts": data["counts"],
+    })
+
+
+@app.post("/app/candidates/scan")
+def scan_candidates():
+    created = db.scan_candidates()
+    return RedirectResponse(f"/app?scanned={created}", status_code=303)
+
+
+@app.get("/app/members", response_class=HTMLResponse)
+def member_list(request: Request, q: str = ""):
+    members = service.member_cards()
+    query = q.strip()
+    if query:
+        members = [row for row in members if query in row["name"] or query in row["role"]
+                   or query in row["organization"]]
+    return _page(request, "members.html", {"members": members, "q": q})
+
+
+@app.get("/app/members/new", response_class=HTMLResponse)
+def member_new(request: Request, draft: str = ""):
+    values: dict[str, Any] = {"source_note": "成员自填", "offer_tags": [], "need_tags": []}
+    draft_view = db.get_assistant_draft(draft) if draft else None
+    if draft_view and draft_view["task"] == "terms":
+        values.update(draft_view["fields"])
+        values["offer_tags"] = draft_view["fields"].get("offer_tags", [])
+        values["need_tags"] = draft_view["fields"].get("need_tags", [])
+    return _page(request, "member_form.html", {
+        "values": values, "mode": "new", "member": None, "topics": TOPIC_VOCAB,
+        "draft": draft_view, "error": "",
+    })
+
+
+@app.post("/app/members")
+async def member_create(request: Request):
+    values = await _member_values(request)
+    try:
+        member_id = db.create_member(values)
+    except DomainError as exc:
+        return _page(request, "member_form.html", {
+            "values": values, "mode": "new", "member": None, "topics": TOPIC_VOCAB,
+            "draft": None, "error": str(exc),
+        }, status_code=400)
+    return RedirectResponse(f"/app/members/{member_id}", status_code=303)
+
+
+@app.get("/app/members/{member_id}", response_class=HTMLResponse)
+def member_detail(request: Request, member_id: str):
+    member = service.member_detail(member_id)
+    if member is None:
+        return _page(request, "404.html", {"message": "成员不存在"}, status_code=404)
+    activities = [row for row in db.list_activity(80) if row["entity_id"] == member_id]
+    return _page(request, "member_detail.html", {"member": member, "activities": activities})
+
+
+@app.get("/app/members/{member_id}/edit", response_class=HTMLResponse)
+def member_edit(request: Request, member_id: str, draft: str = ""):
+    member = db.get_member(member_id)
+    terms = db.get_terms(member_id)
+    if member is None or terms is None:
+        return _page(request, "404.html", {"message": "成员不存在"}, status_code=404)
+    values = {**member, **terms, "base_revision": terms["revision"]}
+    draft_view = db.get_assistant_draft(draft) if draft else None
+    if draft_view and draft_view["task"] == "terms":
+        values.update(draft_view["fields"])
+        values["offer_tags"] = draft_view["fields"].get("offer_tags", [])
+        values["need_tags"] = draft_view["fields"].get("need_tags", [])
+    return _page(request, "member_form.html", {
+        "values": values, "mode": "edit", "member": member, "topics": TOPIC_VOCAB,
+        "draft": draft_view, "error": "",
+    })
+
+
+@app.post("/app/members/{member_id}")
+async def member_update(request: Request, member_id: str):
     form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
+    values = await _member_values(request)
+    base_revision = _base_revision(str(form.get("base_revision", "")))
+    try:
+        db.update_member(member_id, values, base_revision)
+    except RevisionConflict as exc:
+        return _conflict(request, exc, f"/app/members/{member_id}/edit")
+    except DomainError as exc:
+        member = db.get_member(member_id)
+        return _page(request, "member_form.html", {
+            "values": values, "mode": "edit", "member": member, "topics": TOPIC_VOCAB,
+            "draft": None, "error": str(exc),
+        }, status_code=400)
+    return RedirectResponse(f"/app/members/{member_id}", status_code=303)
+
+
+@app.post("/app/members/{member_id}/withdraw")
+async def member_withdraw(request: Request, member_id: str):
+    form = await request.form()
+    note = str(form.get("note", ""))
+    terms = db.get_terms(member_id)
+    if terms is None:
+        return _page(request, "404.html", {"message": "成员不存在"}, status_code=404)
+    try:
+        db.withdraw_member(member_id, note, _base_revision(str(form.get("base_revision", ""))))
+    except RevisionConflict as exc:
+        return _conflict(request, exc, f"/app/members/{member_id}")
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/members/{member_id}"}, status_code=400)
+    return RedirectResponse(f"/app/members/{member_id}", status_code=303)
+
+
+@app.get("/app/matches", response_class=HTMLResponse)
+def match_list(request: Request):
+    return _page(request, "matches.html", {"matches": service.all_matches()})
+
+
+@app.get("/app/matches/new", response_class=HTMLResponse)
+def match_new(request: Request):
+    return _page(request, "match_new.html", {"members": service.member_cards()})
+
+
+@app.post("/app/matches")
+async def match_create(request: Request):
+    form = await request.form()
+    a_id = str(form.get("member_a_id", ""))
+    b_id = str(form.get("member_b_id", ""))
+    request_id = str(form.get("request_id", "")).strip() or None
+    try:
+        match_id = db.create_match(a_id, b_id, request_id)
+    except DomainError as exc:
+        return _page(request, "match_new.html", {
+            "members": service.member_cards(), "error": str(exc),
+        }, status_code=400)
+    return RedirectResponse(f"/app/matches/{match_id}", status_code=303)
+
+
+@app.get("/app/matches/{match_id}", response_class=HTMLResponse)
+def match_detail(request: Request, match_id: str):
+    match = service.get_match_card(match_id)
+    if match is None:
+        return _page(request, "404.html", {"message": "配对不存在"}, status_code=404)
+    drafts = db.list_drafts(match_id)
+    events = db.list_consent_events(match_id)
+    activities = [row for row in db.list_activity(120)
+                  if row["entity_id"] == match_id or row["entity_id"] in {d["id"] for d in drafts}]
+    return _page(request, "match_detail.html", {
+        "match": match, "drafts": drafts, "events": events, "activities": activities,
+    })
+
+
+@app.post("/app/matches/{match_id}/review")
+async def match_review(request: Request, match_id: str):
+    form = await request.form()
+    try:
+        db.review_match(match_id, str(form.get("note", "")),
+                        _base_revision(str(form.get("base_revision", ""))))
+    except RevisionConflict as exc:
+        return _conflict(request, exc, f"/app/matches/{match_id}")
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/matches/{match_id}"}, status_code=400)
+    return RedirectResponse(f"/app/matches/{match_id}", status_code=303)
+
+
+@app.post("/app/matches/{match_id}/decline")
+async def match_decline(request: Request, match_id: str):
+    form = await request.form()
+    try:
+        db.decline_match(match_id, str(form.get("note", "")),
+                         _base_revision(str(form.get("base_revision", ""))))
+    except RevisionConflict as exc:
+        return _conflict(request, exc, f"/app/matches/{match_id}")
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/matches/{match_id}"}, status_code=400)
+    return RedirectResponse(f"/app/matches/{match_id}", status_code=303)
+
+
+@app.post("/app/matches/{match_id}/consent")
+async def match_consent(request: Request, match_id: str):
+    form = await request.form()
+    try:
+        db.record_consent(match_id, str(form.get("member_id", "")),
+                          str(form.get("status", "pending")), str(form.get("note", "")),
+                          _base_revision(str(form.get("base_revision", ""))))
+    except RevisionConflict as exc:
+        return _conflict(request, exc, f"/app/matches/{match_id}")
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/matches/{match_id}"}, status_code=400)
+    return RedirectResponse(f"/app/matches/{match_id}", status_code=303)
+
+
+@app.post("/app/matches/{match_id}/draft")
+async def match_draft(request: Request, match_id: str):
+    form = await request.form()
+    try:
+        draft_id = db.create_draft(match_id, str(form.get("body_override", "")),
+                                   str(form.get("subject_override", "")))
+    except NotFound:
+        return _page(request, "404.html", {"message": "配对不存在"}, status_code=404)
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/matches/{match_id}"}, status_code=400)
+    return RedirectResponse(f"/app/drafts/{draft_id}", status_code=303)
+
+
+@app.get("/app/drafts", response_class=HTMLResponse)
+def draft_list(request: Request):
+    drafts = []
+    for row in db.list_drafts():
+        view = service.draft_detail(row["id"])
+        if view:
+            drafts.append(view)
+    return _page(request, "drafts.html", {"drafts": drafts})
+
+
+@app.get("/app/drafts/{draft_id}.md", response_class=PlainTextResponse)
+def draft_download(request: Request, draft_id: str):
+    view = service.draft_detail(draft_id)
+    if view is None:
+        return PlainTextResponse("草稿不存在", status_code=404)
+    return PlainTextResponse(view["full_text"], media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{draft_id}.md"'})
+
+
+@app.get("/app/drafts/{draft_id}", response_class=HTMLResponse)
+def draft_detail(request: Request, draft_id: str):
+    view = service.draft_detail(draft_id)
+    if view is None:
+        return _page(request, "404.html", {"message": "草稿不存在"}, status_code=404)
+    return _page(request, "draft_detail.html", {"draft": view})
+
+
+@app.post("/app/drafts/{draft_id}/revoke")
+async def draft_revoke(request: Request, draft_id: str):
+    form = await request.form()
+    try:
+        db.revoke_draft(draft_id, str(form.get("reason", "")))
+    except NotFound:
+        return _page(request, "404.html", {"message": "草稿不存在"}, status_code=404)
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/drafts/{draft_id}"}, status_code=400)
+    return RedirectResponse(f"/app/drafts/{draft_id}", status_code=303)
+
+
+@app.get("/app/exports", response_class=HTMLResponse)
+def exports_page(request: Request):
+    exports = service.build_exports()
+    counts = db.summary_counts()
+    sizes = {name: len(data) for name, data in exports["files"].items()}
+    return _page(request, "exports.html", {
+        "counts": counts, "exports": exports, "sizes": sizes,
+        "pack_size": len(exports["pack"]),
+    })
+
+
+@app.get("/app/exports/{name:path}")
+def export_download(name: str):
+    if name == "warm-intro-pack.zip":
+        name = "pack"
+    found = service.export_file(name)
+    if found is None:
+        return PlainTextResponse("导出文件不存在", status_code=404)
+    data, filename = found
+    media = "application/zip" if filename.endswith(".zip") else (
+        "application/json" if filename.endswith(".json") else "text/plain; charset=utf-8")
+    return Response(data, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/app/assistant", response_class=HTMLResponse)
+def assistant_page(request: Request):
+    return _page(request, "assistant.html", {
+        "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "",
+        "error": "", "task": "terms", "member_id": "", "match_id": "",
+        "members": service.member_cards(), "matches": service.all_matches(),
+    })
+
+
+@app.post("/app/assistant")
+def assistant_run(request: Request, task: str = Form("terms"), text: str = Form(""),
+                  member_id: str = Form(""), match_id: str = Form("")):
+    ai = settings_store.ai_view()
+    context = {
+        "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": "",
+        "task": task, "member_id": member_id, "match_id": match_id,
+        "members": service.member_cards(), "matches": service.all_matches(),
+    }
+    config = settings_store.ai_config()
+    if config is None:
+        context["error"] = "尚未保存完整的 Base URL、模型名和 Key；可以先手填，不会用本地规则假装模型成功。"
+        return _page(request, "assistant.html", context)
+    model_label = config["model"]
+    try:
+        if task == "intro":
+            match = service.get_match_card(match_id) if match_id else None
+            if match is None:
+                raise ModelError("match_missing", "先选择一个已复核的配对")
+            proposal = generate_intro_draft(_assistant_context(match), build_model_client(config), model_label)
         else:
-            fields[name] = str(form.get(name, ""))
+            proposal = generate_terms_draft(text, build_model_client(config), model_label)
+            task = "terms"
+        draft_id = db.save_assistant_draft(task, match_id if task == "intro" else member_id,
+                                           text, proposal["fields"], proposal, model_label)
+        context.update({"proposal": proposal, "draft_id": draft_id, "error": ""})
+    except SettingsError as exc:
+        context["error"] = str(exc)
+    except ModelError as exc:
+        context["error"] = exc.message
+    return _page(request, "assistant.html", context)
+
+
+@app.post("/app/assistant/{draft_id}/apply")
+def assistant_apply(request: Request, draft_id: str):
+    row = db.get_assistant_draft(draft_id)
+    if row is None:
+        return _page(request, "404.html", {"message": "助手草稿不存在"}, status_code=404)
+    if row["task"] == "terms":
+        return RedirectResponse(f"/app/members/new?draft={draft_id}", status_code=303)
+    if not row["target_id"]:
+        return _page(request, "400.html", {"message": "助手草稿没有绑定配对", "back": "/app/assistant"}, status_code=400)
+    try:
+        actual_id = db.create_draft(row["target_id"], row["fields"].get("body", ""),
+                                    row["fields"].get("subject", ""), row["model_label"])
+        db.mark_assistant_applied(draft_id)
+    except DomainError as exc:
+        return _page(request, "400.html", {"message": str(exc), "back": f"/app/matches/{row['target_id']}"}, status_code=400)
+    return RedirectResponse(f"/app/drafts/{actual_id}", status_code=303)
+
+
+@app.get("/app/me", response_class=HTMLResponse)
+def me(request: Request):
+    return _page(request, "me.html", {"settings": load_settings(), "drafts": db.list_drafts(limit=5)})
+
+
+@app.get("/app/settings")
+def settings_page(request: Request):
+    return _page(request, "settings.html", {"settings": load_settings(), "ai": settings_store.ai_view()})
+
+
+@app.post("/app/settings")
+def save_profile(display_name: str = Form("本机管理员"), unit: str = Form("城南共创社")):
+    settings_store.save_profile(display_name, unit)
+    return RedirectResponse("/app/settings", status_code=303)
+
+
+@app.get("/app/settings/ai")
+def ai_settings_page(request: Request, saved: int = 0):
+    return _page(request, "settings_ai.html", {"ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
+
+
+@app.post("/app/settings/ai")
+def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
+    settings_store.save_ai(base_url, model, api_key)
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.post("/app/settings/ai/test")
+def test_ai(request: Request):
+    config = settings_store.ai_config()
+    if config is None:
+        return _page(request, "settings_ai.html", {"ai": settings_store.ai_view(),
+                                                   "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+    try:
+        build_model_client(config).test_connection()
+    except (ModelError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        settings_store.mark_test(False, message)
+        return _page(request, "settings_ai.html", {"ai": settings_store.ai_view(),
+                                                   "error": message, "saved": False})
+    settings_store.mark_test(True)
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.post("/app/settings/ai/delete-key")
+def delete_ai_key():
+    settings_store.delete_key()
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.get("/legacy", response_class=HTMLResponse)
+def legacy_page(request: Request):
+    return _page(request, "legacy.html", {"fields": LEGACY_FIELDS, "sample": LEGACY_SAMPLE,
+                                          "records": db.store.list("warm-intro", 10)})
+
+
+@app.post("/legacy/run")
+async def legacy_run(request: Request):
+    form = await request.form()
+    fields = {str(item["name"]): str(form.get(str(item["name"]), "")) for item in LEGACY_FIELDS}
     try:
         data = execute(fields)
-        store.save("warm-intro", data["status"], data["fields"], data["result"], data["id"])
-    except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("warm-intro", 6), "draft": None, "error": str(exc),
-        }, status_code=400)
+        db.store.save("warm-intro", data["status"], data["fields"], data["result"], data["id"])
+    except LegacyDomainError as exc:
+        return _page(request, "legacy.html", {"fields": LEGACY_FIELDS, "sample": LEGACY_SAMPLE,
+                                               "records": db.store.list("warm-intro", 10),
+                                               "values": fields, "error": str(exc)}, status_code=400)
     return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+
+
+@app.post("/app/run")
+async def legacy_run_alias(request: Request):
+    return await legacy_run(request)
 
 
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("warm-intro", 40)})
+    return _page(request, "records.html", {"records": db.store.list("warm-intro", 40)})
 
 
 @app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
 def export_md(record_id: str):
-    rec = store.get(record_id)
+    rec = db.store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
+    return PlainTextResponse(_legacy_markdown(rec), media_type="text/markdown; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
 
 
 @app.get("/app/records/{record_id}.csv", response_class=PlainTextResponse)
 def export_csv(record_id: str):
-    rec = store.get(record_id)
+    rec = db.store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
     content = rec["result"].get("artifact", {}).get("content", "")
     if not content:
         rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
         out = io.StringIO()
-        w = csv.DictWriter(out, fieldnames=["label", "value"])
-        w.writeheader()
-        w.writerows(rows)
+        writer = csv.DictWriter(out, fieldnames=["label", "value"])
+        writer.writeheader()
+        writer.writerows(rows)
         content = out.getvalue()
     return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
@@ -144,13 +570,13 @@ def export_csv(record_id: str):
 
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
 def record_detail(request: Request, record_id: str):
-    rec = store.get(record_id)
+    rec = db.store.get(record_id)
     if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
+        return _page(request, "404.html", {"message": "记录不存在"}, status_code=404)
+    return _page(request, "record.html", {"rec": rec})
 
 
-def _markdown(rec: dict[str, Any]) -> str:
+def _legacy_markdown(rec: dict[str, Any]) -> str:
     lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
     for m in rec["result"].get("metrics", []):
         lines.append(f"- **{m['label']}**：{m['value']}")
@@ -169,71 +595,18 @@ def _markdown(rec: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-@app.get("/app/assistant")
-def assistant_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
-
-
-@app.post("/app/assistant")
-def assistant_run(request: Request, text: str = Form("")):
-    ai = settings_store.ai_view()
-    try:
-        draft = _save_draft(text)
-    except SettingsError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
-    except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
-
-
-@app.get("/app/me", response_class=HTMLResponse)
-def me(request: Request):
-    return TEMPLATES.TemplateResponse(request, "me.html", {"settings": load_settings()})
-
-
-@app.get("/app/settings")
-def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
-
-
-@app.post("/app/settings")
-def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
-    save_settings(display_name, unit)
-    return RedirectResponse("/app/settings", status_code=303)
-
-
-@app.get("/app/settings/ai")
-def ai_settings_page(request: Request, saved: int = 0):
-    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
-
-
-@app.post("/app/settings/ai")
-def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
-    settings_store.save_ai(base_url, model, api_key)
-    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
-
-
-@app.post("/app/settings/ai/test")
-def test_ai(request: Request):
-    config = settings_store.ai_config()
-    if config is None:
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
-    try:
-        build_model_client(config).test_connection()
-    except (ModelError, SettingsError) as exc:
-        message = exc.message if isinstance(exc, ModelError) else str(exc)
-        settings_store.mark_test(False, message)
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
-    settings_store.mark_test(True)
-    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
-
-
-@app.post("/app/settings/ai/delete-key")
-def delete_ai_key():
-    settings_store.delete_key()
-    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
-
-
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "help.html", {})
+    return _page(request, "help.html", {"counts": db.summary_counts()})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return _page(request, "404.html", {"message": "页面不存在"}, status_code=404)
+    if exc.status_code == 409:
+        return _page(request, "409.html", {"message": "页面版本已过期", "back": "/app"}, status_code=409)
+    return _page(request, "400.html", {"message": "请求无法处理", "back": "/app"}, status_code=exc.status_code)
+
+
+__all__ = ["app"]

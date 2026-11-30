@@ -1,23 +1,62 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
+{% block title %}{{ p.name }} · {{ p.cn }}{% endblock %}
 {% block body %}
 <main class="landing">
   <section class="hero">
-    <span class="rule">{{ p.kicker }}</span>
+    <span class="rule">COMMUNITY INTRODUCTIONS</span>
     <h1>{{ p.headline }}</h1>
     <p class="deck">{{ p.deck }}</p>
-    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="steps">
+      {% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}
+    </div>
+    <div class="cta-row">
+      <a class="btn" href="/app">{{ p.action }}</a>
+      <a class="btn ghost" href="/app/matches">看全部配对</a>
+    </div>
+    <p class="fine">样例为虚构成员与意向；联系方式只在双方同意后，由系统追加到有效草稿。</p>
   </section>
-  <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+
+  <section class="proof" aria-label="真实样例">
+    <span class="eyebrow">真实样例 · 当前种子库</span>
+    <h2>先把共同议题摆上桌</h2>
+    <p>不是自动替人做决定，而是把双方自己写的原话放在同一页，让管理员复核后再征询。</p>
+    <div class="metrics metrics-4">
+      <div class="metric"><span>成员</span><b>{{ counts.members }}</b></div>
+      <div class="metric"><span>配对</span><b>{{ counts.matches }}</b></div>
+      <div class="metric"><span>待征询</span><b>{{ counts.pending }}</b></div>
+      <div class="metric"><span>可生成草稿</span><b>{{ counts.ready + counts.drafted }}</b></div>
+    </div>
+    {% if featured %}
+    <a class="sample-pair" href="/app/matches/{{ featured.id }}">
+      <div class="sample-head"><span class="mono">{{ featured.id }}</span><span class="badge {{ featured.state_tone }}">{{ featured.state_label }}</span></div>
+      <div class="sample-people">
+        <div><b>{{ featured.a.name }}</b><small>{{ featured.a.role }}{% if featured.a.organization %} · {{ featured.a.organization }}{% endif %}</small></div>
+        <span class="sample-bridge" aria-hidden="true">↔</span>
+        <div><b>{{ featured.b.name }}</b><small>{{ featured.b.role }}{% if featured.b.organization %} · {{ featured.b.organization }}{% endif %}</small></div>
+      </div>
+      <div class="topic-line">{% for topic in featured.shared_topics %}<span class="chip">{{ topic }}</span>{% endfor %}</div>
+      <div class="sample-foot"><span>{{ featured.a.name }}：{{ featured.a_consent_label }}</span><span>{{ featured.b.name }}：{{ featured.b_consent_label }}</span></div>
+    </a>
+    {% endif %}
+    <p class="fine">这是种子数据经领域规则算出的真实结果；点开可以查看原话、复核和意愿记录。</p>
+  </section>
+
+  <section class="landing-notes">
+    <article>
+      <span class="eyebrow">今天先做什么</span>
+      <h3>待征询的配对优先</h3>
+      <p>工作台先显示需要复核或等待双方回应的配对。每个成员卡都带自己的原话与意愿，不把两个人压成一行摘要。</p>
+    </article>
+    <article>
+      <span class="eyebrow">什么时候给联系方式</span>
+      <h3>双方都说「同意」之后</h3>
+      <p>只要一方拒绝、撤回，或意向被撤回，配对就回到关闭状态；草稿失效，联系方式不再出现在页面和导出里。</p>
+    </article>
+    <article>
+      <span class="eyebrow">可以带走什么</span>
+      <h3>一份可复制的引荐稿</h3>
+      <p>草稿引用双方原话，附共同议题和建议开场。导出包同时带有队列、成员、意愿和隐私边界检查。</p>
+    </article>
   </section>
 </main>
 {% endblock %}

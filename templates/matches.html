@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_pair.html" import pair_card %}
+{% block title %}配对 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head compact">
+    <div><span class="rule">MATCHES / 配对与理由</span><h1>每一对，<br>都有可核对的原话。</h1><p class="deck">配对不是黑箱推荐。共同议题来自双方自填标签，理由引用双方各自的句子。</p></div>
+    <div class="head-actions"><a class="btn" href="/app/matches/new">手动配对</a><a class="btn ghost" href="/app">回工作台</a></div>
+  </section>
+  <div class="pair-list wide-list">{% for row in matches %}{{ pair_card(row) }}{% else %}<div class="empty-state"><b>还没有配对。</b><span>先登记成员，再扫描候选。</span></div>{% endfor %}</div>
+</main>
+{% endblock %}

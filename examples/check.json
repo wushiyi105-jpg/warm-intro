@@ -1,0 +1,24 @@
+{
+  "active_drafts": 1,
+  "contact_unlocked_matches": 1,
+  "drafts": 1,
+  "export_contact_policy": "只有双方同意且草稿有效的引荐稿包含联系方式；队列、成员和同意导出只含掩码。",
+  "matches": 5,
+  "members": 8,
+  "pending_consent": [
+    "W-003"
+  ],
+  "pending_review": [
+    "W-005"
+  ],
+  "product": "Warm Intro",
+  "snapshot_at": "2026-11-30T18:00:00+08:00",
+  "states": {
+    "declined": 1,
+    "drafted": 1,
+    "proposed": 1,
+    "reviewed": 1,
+    "withdrawn": 1
+  },
+  "version": "0.1.2"
+}

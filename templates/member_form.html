@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑成员' if mode == 'edit' else '登记成员' }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head compact">
+    <div><span class="rule">MEMBER / {{ 'EDIT' if mode == 'edit' else 'NEW' }}</span>
+      <h1>{{ '更新成员资料' if mode == 'edit' else '登记一位成员' }}</h1>
+      <p class="deck">能提供和想找都保留成员自己的原话；标签只用于找共同议题，不覆盖原话。</p>
+    </div>
+    <a class="btn ghost" href="{{ '/app/members/' + member.id if member else '/app/members' }}">返回</a>
+  </section>
+
+  {% if draft %}
+  <div class="notice good-note">AI 助手已提取候选字段；橙色的“待确认”内容仍需你逐项核对，联系方式不会被模型填入。</div>
+  {% endif %}
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+  <form class="form-card" method="post" action="{{ '/app/members/' + member.id if mode == 'edit' else '/app/members' }}">
+    {% if mode == 'edit' %}<input type="hidden" name="base_revision" value="{{ values.base_revision }}">{% endif %}
+    <section class="form-section">
+      <div class="form-section-head"><span class="eyebrow">01 / 身份</span><h2>谁在寻求引荐</h2></div>
+      <div class="form-grid two">
+        <label class="field"><span>姓名 *</span><input name="name" value="{{ values.get('name','') }}" required maxlength="80" placeholder="例如：林岚"></label>
+        <label class="field"><span>角色</span><input name="role" value="{{ values.get('role','') }}" maxlength="80" placeholder="例如：品牌设计师"></label>
+        <label class="field"><span>组织 / 独立身份</span><input name="organization" value="{{ values.get('organization','') }}" maxlength="100" placeholder="例如：岚野设计"></label>
+        <label class="field"><span>联系备注（不公开展示）</span><input name="contact_note" value="{{ values.get('contact_note','') }}" maxlength="200" placeholder="例如：工作日 10:00 后方便联系"></label>
+        <label class="field"><span>邮箱（双方同意后才显示）</span><input type="email" name="email" value="{{ values.get('email','') }}" maxlength="160" placeholder="name@example.com"></label>
+        <label class="field"><span>电话（双方同意后才显示）</span><input name="phone" value="{{ values.get('phone','') }}" maxlength="40" placeholder="13800000000"></label>
+      </div>
+      <p class="fine">邮箱和电话至少留一个。它们不会进入公开列表、配对队列或 AI 上下文。</p>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head"><span class="eyebrow">02 / 意向原话</span><h2>把话留给自己写</h2></div>
+      <label class="field"><span>能提供什么 *</span><textarea name="offers_text" rows="3" maxlength="1200" placeholder="用一两句话说清你能提供的具体帮助。">{{ values.get('offers_text','') }}</textarea></label>
+      <div class="topic-picker"><span class="taglabel">能提供的议题 *</span>
+        {% for topic in topics %}<label class="checkchip"><input type="checkbox" name="offer_tags" value="{{ topic }}" {% if topic in values.get('offer_tags', []) %}checked{% endif %}><span>{{ topic }}</span></label>{% endfor %}
+      </div>
+      <label class="field"><span>想找什么 *</span><textarea name="needs_text" rows="3" maxlength="1200" placeholder="用一两句话说清你正在找的帮助。">{{ values.get('needs_text','') }}</textarea></label>
+      <div class="topic-picker"><span class="taglabel">想找的议题 *</span>
+        {% for topic in topics %}<label class="checkchip"><input type="checkbox" name="need_tags" value="{{ topic }}" {% if topic in values.get('need_tags', []) %}checked{% endif %}><span>{{ topic }}</span></label>{% endfor %}
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head"><span class="eyebrow">03 / 来源</span><h2>能回到原话</h2></div>
+      <label class="field"><span>来源备注</span><input name="source_note" value="{{ values.get('source_note','成员自填') }}" maxlength="200" placeholder="例如：成员自填 · 2026-11-18"></label>
+      <p class="fine">保存后会生成条款版本。旧页面再次保存会返回 409，避免覆盖别人刚更新的意向。</p>
+    </section>
+
+    <div class="form-actions"><button class="btn" type="submit">{{ '保存资料与意向' if mode == 'edit' else '登记并生成条款' }}</button><a class="btn ghost" href="{{ '/app/members/' + member.id if member else '/app/members' }}">取消</a></div>
+  </form>
+</main>
+{% endblock %}

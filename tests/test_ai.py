@@ -1,90 +1,60 @@
-from fastapi.testclient import TestClient
-
-from warm_intro.iface import web
-from warm_intro.iface.config import PRODUCT
-from warm_intro.iface.settings_store import SettingsStore
+from warm_intro.app.assistant import generate_intro_draft, generate_terms_draft
 from warm_intro.ports.model_client import ModelError
 
 
 class FakeModel:
-    def __init__(self, fields):
-        self.fields = fields
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = []
 
-    def propose_fields(self, text: str):
-        assert text.strip()
-        return {"fields": {k: str(v) for k, v in self.fields.items()}}
+    def propose_fields(self, text: str, task: str = "terms"):
+        self.calls.append((text, task))
+        return self.payload
 
     def test_connection(self):
         return None
 
 
-class FailingModel:
-    def propose_fields(self, text: str):
-        raise ModelError("timeout", "模型请求超过 20 秒")
-
-    def test_connection(self):
-        raise ModelError("http", "Key 无效或没有权限")
-
-
-def _store(tmp_path):
-    return SettingsStore(tmp_path / "settings.json")
-
-
-def test_settings_save_encrypts_key_without_calling_model(tmp_path, monkeypatch):
-    store = _store(tmp_path)
-    monkeypatch.setattr(web, "settings_store", store)
-
-    def should_not_call(config):
-        raise AssertionError("保存配置不应请求模型")
-
-    monkeypatch.setattr(web, "build_model_client", should_not_call)
-    client = TestClient(web.app)
-    response = client.post("/app/settings/ai", follow_redirects=False, data={"base_url": "https://example.com/v1", "model": "fake-model", "api_key": "sk-test-1234"})
-    assert response.status_code == 303
-    raw = (tmp_path / "settings.json").read_text("utf-8")
-    assert "sk-test-1234" not in raw
-    assert store.ai_view()["key_mask"].endswith("1234")
-    assert "••••1234" in client.get("/app/settings/ai").text
+def test_terms_draft_normalizes_tags_and_keeps_missing():
+    model = FakeModel({"fields": {
+        "name": "顾南", "offers_text": "我可以做活动策划。", "needs_text": "想找场地布置。",
+        "offer_tags": ["活动策划"], "need_tags": ["场地布置"], "email": "leak@example.com",
+    }})
+    proposal = generate_terms_draft("顾南的原文", model, "fake-model")
+    assert proposal["task"] == "terms"
+    assert proposal["fields"]["offer_tags"] == ["活动策划"]
+    assert "email" not in proposal["fields"]
+    assert proposal["ready"] is True
+    assert model.calls[0][1] == "terms"
 
 
-def test_model_failure_keeps_text_and_writes_no_draft(tmp_path, monkeypatch):
-    store = _store(tmp_path)
-    store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
-    monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FailingModel())
-    client = TestClient(web.app)
-    text = "这是一段不能丢的原文"
-    response = client.post("/app/assistant", data={"text": text})
-    assert response.status_code == 200
-    assert text in response.text
-    assert "模型请求超过 20 秒" in response.text
-    assert "回填到表单" not in response.text
+def test_invalid_model_tag_goes_to_missing():
+    model = FakeModel({"fields": {
+        "name": "顾南", "offers_text": "做活动。", "needs_text": "找场地。",
+        "offer_tags": ["不存在的标签"], "need_tags": ["场地布置"],
+    }})
+    proposal = generate_terms_draft("顾南的原文", model)
+    assert "offer_tags" not in proposal["fields"]
+    assert any("未登记的标签" in item for item in proposal["missing"])
 
 
-def test_unconfigured_assistant_does_not_use_local_rules(tmp_path, monkeypatch):
-    store = _store(tmp_path)
-    monkeypatch.setattr(web, "settings_store", store)
-    client = TestClient(web.app)
-    text = "没有模型也不能假装成功"
-    response = client.post("/app/assistant", data={"text": text})
-    assert response.status_code == 200
-    assert "尚未保存完整的 Base URL" in response.text
-    assert text in response.text
+def test_intro_draft_redacts_contacts_from_model():
+    model = FakeModel({"fields": {
+        "subject": "联系 test@example.com",
+        "body": "可以直接打电话 13800001001。",
+    }})
+    context = {"shared_topics": ["品牌文案"], "members": [{"name": "许知"}, {"name": "陈禾"}]}
+    proposal = generate_intro_draft(context, model, "fake-model")
+    assert "test@example.com" not in proposal["fields"]["subject"]
+    assert "13800001001" not in proposal["fields"]["body"]
+    assert "[联系方式由系统按授权填入]" in proposal["fields"]["body"]
 
 
-def test_draft_applies_to_form_and_can_be_saved(tmp_path, monkeypatch):
-    store = _store(tmp_path)
-    store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
-    monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel(PRODUCT["sample"]))
-    client = TestClient(web.app)
-    response = client.post("/app/assistant", data={"text": "样例原文"})
-    assert response.status_code == 200
-    assert "待确认" in response.text
-    match = __import__("re").search(r"/app\?draft=([0-9a-f]+)", response.text)
-    assert match, response.text
-    filled = client.get(f"/app?draft={match.group(1)}")
-    assert filled.status_code == 200
-    assert str(PRODUCT["sample"][PRODUCT["fields"][0]["name"]]) in filled.text
-    saved = client.post("/app/run", data=PRODUCT["sample"], follow_redirects=False)
-    assert saved.status_code == 303
+def test_empty_input_raises_model_error():
+    model = FakeModel({"fields": {}})
+    try:
+        generate_terms_draft("  ", model)
+    except ModelError as exc:
+        assert exc.code == "empty_input"
+    else:
+        raise AssertionError("empty input should fail")

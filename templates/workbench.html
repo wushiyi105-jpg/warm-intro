@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_pair.html" import pair_card %}
+{% block title %}引荐工作台 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head">
+    <div>
+      <span class="rule">WORKBENCH / 待征询的引荐</span>
+      <h1>先看共同议题，<br>再问双方意愿。</h1>
+      <p class="deck">成员卡并排展示各自的原话、能提供和想找的议题。联系信息在队列和成员页始终只显示掩码，完整值只在有效草稿里。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn" href="/app/members/new">登记成员</a>
+      <a class="btn ghost" href="/app/matches/new">手动配对</a>
+    </div>
+  </section>
+
+  {% if scanned %}
+  <div class="notice good-note">扫描完成：新增 {{ scanned }} 个候选。已有配对不会重复创建。</div>
+  {% endif %}
+
+  <section class="current-strip">
+    <div><span class="eyebrow">本轮优先</span>
+      {% if data.pending %}<b>{{ data.pending[0].a.name }} × {{ data.pending[0].b.name }}：{{ data.pending[0].state_label }}</b>
+      {% elif data.ready %}<b>{{ data.ready[0].a.name }} × {{ data.ready[0].b.name }}：可生成引荐稿</b>
+      {% else %}<b>没有待征询的配对，可以扫描新候选或回看历史。</b>{% endif %}
+    </div>
+    <div class="strip-actions">
+      <form method="post" action="/app/candidates/scan"><button class="textbtn" type="submit">扫描新候选</button></form>
+      <a class="textlink" href="/app/exports">导出本轮快照 →</a>
+    </div>
+  </section>
+
+  <div class="desk-layout">
+    <section class="panel main-panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">配对队列</span><h2>{{ matches|length }} 对</h2></div>
+        <div class="filters" aria-label="筛选配对">
+          <a class="{{ 'on' if state == 'all' else '' }}" href="/app?state=all">全部</a>
+          <a class="{{ 'on' if state == 'proposed' else '' }}" href="/app?state=proposed">待复核</a>
+          <a class="{{ 'on' if state == 'reviewed' else '' }}" href="/app?state=reviewed">待征询</a>
+          <a class="{{ 'on' if state == 'ready' else '' }}" href="/app?state=ready">可起草</a>
+          <a class="{{ 'on' if state == 'drafted' else '' }}" href="/app?state=drafted">已起草</a>
+          <a class="{{ 'on' if state == 'declined' else '' }}" href="/app?state=declined">关闭</a>
+        </div>
+      </div>
+      <div class="pair-list">
+        {% for row in matches %}{{ pair_card(row) }}{% else %}
+          <div class="empty-state"><b>这个筛选下没有配对。</b><span>可以扫描当前成员意向，或回到全部看历史。</span></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="desk-side">
+      <section class="side-card">
+        <span class="eyebrow">一眼看状态</span>
+        <div class="stat-list">
+          <div><span>待复核</span><b>{{ counts.pending - counts.reviewed }}</b></div>
+          <div><span>待征询</span><b>{{ counts.reviewed }}</b></div>
+          <div><span>可生成草稿</span><b>{{ counts.ready }}</b></div>
+          <div><span>已生成草稿</span><b>{{ counts.drafted }}</b></div>
+          <div><span>已关闭</span><b>{{ counts.declined + counts.withdrawn }}</b></div>
+        </div>
+        <p class="fine">“待复核”是候选还没有被管理员确认；“待征询”是已复核，但至少一方还没同意。</p>
+      </section>
+      <section class="side-card">
+        <span class="eyebrow">最近动作</span>
+        <div class="activity-list">
+          {% for item in data.activity %}
+          <div class="activity"><b>{{ item.event }}</b><span>{{ item.detail }}</span><small>{{ item.created_at[:16].replace('T',' ') }}</small></div>
+          {% else %}<p class="empty">还没有动作。</p>{% endfor %}
+        </div>
+        <a class="textlink" href="/app/members">看所有成员 →</a>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}

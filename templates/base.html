@@ -7,15 +7,33 @@
 <link rel="stylesheet" href="/static/app.css">
 <style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }}}</style>
 </head>
-<body data-layout="{{ p.layout|default('split') }}">
+<body data-layout="{{ p.layout|default('desk') }}">
 <header class="top">
-  <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.kicker }}</span></a>
-  <nav>
-    <a href="/app">工作台</a><a href="/app/records">记录</a><a href="/app/assistant">AI 助手</a><a href="/app/settings/ai">模型设置</a><a href="/help">帮助</a>
+  <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.cn }} · {{ p.kicker }}</span></a>
+  <nav aria-label="主导航">
+    <a href="/app">工作台</a>
+    <a href="/app/members">成员</a>
+    <a href="/app/matches">配对</a>
+    <a href="/app/drafts">草稿</a>
+    <a href="/app/exports">导出</a>
+    <a href="/app/assistant">AI 助手</a>
+    <a href="/app/settings">设置</a>
+    <a href="/help">帮助</a>
   </nav>
 </header>
 {% block body %}{% endblock %}
-<footer class="foot"><span>{{ p.name }} · v0.1.1</span><span>本地单机 · 数据留在本机</span></footer>
+<footer class="foot">
+  <span>{{ p.name }} · v{{ p.version }} · 本地单机，数据留在本机</span>
+  <a href="/help#project-author">作者 大钊</a>
+</footer>
 {% block scripts %}{% endblock %}
+<script>
+document.querySelectorAll('form').forEach(function(form){
+  form.addEventListener('submit', function(event){
+    var button = form.querySelector('[data-confirm]');
+    if(button && !window.confirm(button.dataset.confirm)){ event.preventDefault(); }
+  });
+});
+</script>
 </body>
 </html>

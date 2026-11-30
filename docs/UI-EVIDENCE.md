@@ -1,27 +1,48 @@
 # UI 证据
 
-本仓 8 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取。
+本仓 22 张真实浏览器截图，均由 Playwright 驱动 Chromium，按 CSS 视口截取当前 v0.1.2 构建；指标见 `assets/shots-metrics.json`。
 
-| 文件 | 视口 | 页面 |
-| --- | --- | --- |
-| `assets/shots/warm-intro-landing-1280.png` | 1280×900 | 落地页 |
-| `assets/shots/warm-intro-workbench-1280.png` | 1280×900 | 工作台 |
-| `assets/shots/warm-intro-workbench-768.png` | 768×900 | 工作台 |
-| `assets/shots/warm-intro-workbench-390.png` | 390×900 | 工作台 |
-| `assets/shots/warm-intro-workbench-360.png` | 360×900 | 工作台 |
-| `assets/shots/warm-intro-result-1280.png` | 1280×900 | 结果详情 |
-| `assets/shots/warm-intro-result-390.png` | 390×900 | 结果详情 |
-| `assets/shots/warm-intro-settings-390.png` | 390×900 | 设置 |
+| 文件 | 视口 | 页面 | 状态 |
+| --- | --- | --- | --- |
+| `assets/shots/01-landing-1280.png` | 1280×900 | 落地页 | 200 |
+| `assets/shots/02-workbench-1280.png` | 1280×900 | 引荐工作台 | 200 |
+| `assets/shots/03-members-1280.png` | 1280×900 | 成员列表（陈禾/许知仅标“有有效引荐稿”，仍显示掩码） | 200 |
+| `assets/shots/04-member-new-1280.png` | 1280×900 | 登记成员 | 200 |
+| `assets/shots/05-member-detail-1280.png` | 1280×900 | 成员详情（林岚，掩码） | 200 |
+| `assets/shots/05b-member-drafted-1280.png` | 1280×900 | 有有效草稿的陈禾详情，仍是掩码 | 200 |
+| `assets/shots/06-matches-1280.png` | 1280×900 | 配对列表 | 200 |
+| `assets/shots/07-match-review-1280.png` | 1280×900 | W-005 复核前 | 200 |
+| `assets/shots/08-match-consent-1280.png` | 1280×900 | W-003 双方意愿 | 200 |
+| `assets/shots/09-match-drafted-1280.png` | 1280×900 | W-002 已起草，联系方式仍掩码 | 200 |
+| `assets/shots/10-draft-1280.png` | 1280×900 | D-001 草稿正文 | 200 |
+| `assets/shots/10b-draft-contact-1280.png` | 1280×900 | D-001 联系方式块（唯一完整显示处） | 200 |
+| `assets/shots/11-exports-1280.png` | 1280×900 | 导出与隐私检查 | 200 |
+| `assets/shots/12-assistant-1280.png` | 1280×900 | AI 助手（未配置） | 200 |
+| `assets/shots/13-settings-ai-1280.png` | 1280×900 | 模型设置 | 200 |
+| `assets/shots/14-workbench-768.png` | 768×900 | 平板工作台 | 200 |
+| `assets/shots/15-workbench-390.png` | 390×900 | 手机工作台 | 200 |
+| `assets/shots/16-match-consent-390.png` | 390×900 | 手机意愿页，联系方式掩码分行 | 200 |
+| `assets/shots/17-draft-390.png` | 390×900 | 手机草稿页 | 200 |
+| `assets/shots/17b-draft-contact-390.png` | 390×900 | 手机草稿联系方式块 | 200 |
+| `assets/shots/18-not-found-390.png` | 390×900 | 404 | 404 |
+| `assets/shots/19-conflict-409-1280.png` | 1280×900 | 真实 409 冲突 | 409 |
 
 ## 已核对的交互
 
-- 工作台点「填入样例」后提交，落结果页；同一份结果供页面与 CSV / Markdown 导出。
-- 结果页保留输入回看、异常清单和导出按钮。
-- 设置页显示身份、默认单位与模型 Key 掩码；保存路径为 `data/settings.json`。
-- 360 / 390 下主按钮 48px 高，表格可横滑，正文不横向溢出。
+- 1280 / 768 / 390 截图的 `scrollWidth` 均等于 `innerWidth`，页面无横向溢出；完整指标见 `assets/shots-metrics.json`。
+- 成员列表、成员详情、W-002 配对详情和导出页都没有完整邮箱/电话；完整联系方式只出现在 D-001 草稿页和 `drafts/D-001.md`。
+- 陈禾（M-003）虽有有效草稿，成员详情仍显示 `c***@example.com · 138****1003`，并只标“已有双方同意的配对”，不直接展示完整值。
+- 真实 409 由两个浏览器上下文先后打开 M-001 编辑页触发：第一个页面保存后 revision 从 1 变 2，第二个页面用旧 `base_revision=1` 提交，返回 409 且不覆盖。
+- 真实浏览器表单路径已跑通：`/app/members/new` 填表（活动策划/场地布置 checkbox）→ M-009 → W-005 复核 → 双方同意 → D-002 → 回工作台确认联系方式仍为掩码。
+- 导出页的文件字节数与 SHA-256 前缀来自实际 `examples/`，不是静态文案。
+
+## 录屏
+
+`assets/demo.gif` 为 560×350 的 Playwright 主流程录屏：落地页 → 工作台 → W-003 意愿 → 双方同意 → 生成草稿 → 回工作台。源视频不入库，只提交压缩后的 GIF。
 
 ## 未覆盖
 
-- 真实用户试用、真实模型连接、弱网和手机键盘展开仍需实测。
-> **v0.1.1 证据边界**：本文件中的截图来自 v0.1.0 主布局，仅用于产品结构参考；v0.1.1 新增的模型设置页与 AI 助手页尚未重截。不要把旧截图当作 v0.1.1 的 UI 验收证据。真实模型连接和真实用户试用均未进行。
-
+- 真实用户试用、真实模型连接、弱网、手机键盘展开仍需实测。
+- 截图只证明本机当前构建的页面状态；不替代多人部署的权限测试。
+- 旧版 `/legacy` 页面未纳入本轮截图，兼容性由 HTTP 测试和 CI 的旧库升级覆盖。
+- 本机没有 Docker；容器健康检查只在 CI 的 Ubuntu 环境执行。

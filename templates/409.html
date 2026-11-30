@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}409 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow error-page">
+  <span class="error-code">409</span>
+  <h1>这页已经旧了。</h1>
+  <p class="deck">{{ message or '另一位操作先提交了更新。刷新后再决定是否覆盖。' }}</p>
+  <p class="fine">系统不会自动合并，也不会用旧页面覆盖新版本。</p>
+  <div class="cta-row"><a class="btn" href="{{ back or '/app' }}">刷新当前页</a><a class="btn ghost" href="/app">回工作台</a></div>
+</main>
+{% endblock %}

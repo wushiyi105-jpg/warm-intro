@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}成员 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head compact">
+    <div><span class="rule">MEMBERS / 意向档案</span><h1>八个成员，<br>八份自己写的意向。</h1>
+      <p class="deck">成员列表和详情都只显示掩码；完整联系方式只在双方同意后的有效草稿页出现。</p></div>
+    <div class="head-actions"><a class="btn" href="/app/members/new">新增成员</a><a class="btn ghost" href="/app">回工作台</a></div>
+  </section>
+  <form class="searchbar" method="get" action="/app/members">
+    <label class="sr-only" for="q">搜索成员</label>
+    <input id="q" name="q" value="{{ q }}" placeholder="按姓名、角色或组织搜索">
+    <button class="btn ghost" type="submit">搜索</button>
+    {% if q %}<a class="textlink" href="/app/members">清除</a>{% endif %}
+  </form>
+  <section class="member-grid">
+    {% for member in members %}
+    <a class="member-card" href="/app/members/{{ member.id }}">
+      <div class="member-top"><span class="avatar">{{ member.name[:1] }}</span><span class="badge {{ 'good' if member.contact_unlocked else 'muted' }}">{{ '有有效引荐稿' if member.contact_unlocked else '联系方式隐藏' }}</span></div>
+      <h2>{{ member.name }}</h2>
+      <p class="member-role">{{ member.role }}{% if member.organization %} · {{ member.organization }}{% endif %}</p>
+      <div class="tag-block"><span class="taglabel">能提供</span>{% for tag in member.terms.offer_tags %}<span class="chip small">{{ tag }}</span>{% endfor %}</div>
+      <div class="tag-block"><span class="taglabel">想找</span>{% for tag in member.terms.need_tags %}<span class="chip small ghost">{{ tag }}</span>{% endfor %}</div>
+      <footer><span>{{ member.match_count }} 次配对</span><span class="contact-mini">{{ member.contact_display }}</span></footer>
+    </a>
+    {% else %}<div class="empty-state"><b>没有匹配的成员。</b><span>换一个关键词，或先登记一位成员。</span></div>{% endfor %}
+  </section>
+</main>
+{% endblock %}

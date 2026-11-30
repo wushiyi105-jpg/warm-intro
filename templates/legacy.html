@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}旧版 CSV 入口 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head compact"><div><span class="rule">LEGACY / 兼容入口</span><h1>旧版 CSV 还能跑。</h1><p class="deck">这是 v0.1.1 的成员/同意 CSV 核对入口，保留给已有记录；新版主流程请回工作台。</p></div><a class="btn" href="/app">回工作台</a></section>
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+  <form class="form-card" method="post" action="/legacy/run">
+    <section class="form-section"><div class="form-section-head"><span class="eyebrow">输入</span><h2>两段 CSV</h2></div>
+      {% for field in fields %}<label class="field"><span>{{ field.label }}</span><textarea name="{{ field.name }}" rows="{{ field.rows }}">{{ (values or sample).get(field.name,'') }}</textarea></label>{% endfor %}
+      <p class="fine">旧版不写新配对表，只在 records 里保存一次核对结果；新业务请走成员与配对页面。</p>
+    </section>
+    <div class="form-actions"><button class="btn" type="submit">运行旧版核对</button><a class="btn ghost" href="/app/records">旧记录</a></div>
+  </form>
+  <section class="section-block"><div class="section-head"><span class="eyebrow">最近旧记录</span><h2>{{ records|length }} 条</h2></div>
+    <div class="draft-list-mini">{% for rec in records %}<a href="/app/records/{{ rec.id }}"><span class="mono">{{ rec.id }}</span><span>{{ rec.summary }}</span><em class="badge muted">{{ rec.status }}</em></a>{% else %}<p class="empty">还没有旧记录。</p>{% endfor %}</div>
+  </section>
+</main>
+{% endblock %}

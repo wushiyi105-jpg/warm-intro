@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}旧记录 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head compact"><div><span class="rule">LEGACY RECORDS</span><h1>旧版核对记录</h1><p class="deck">这些是 v0.1.1 CSV 入口留下的结果，不参与新版配对状态。</p></div><a class="btn ghost" href="/legacy">回旧入口</a></section>
+  <div class="draft-list-mini">{% for rec in records %}<a href="/app/records/{{ rec.id }}"><span class="mono">{{ rec.id }}</span><span>{{ rec.summary }}</span><em class="badge muted">{{ rec.status }}</em></a>{% else %}<p class="empty">还没有旧记录。</p>{% endfor %}</div>
+</main>
+{% endblock %}

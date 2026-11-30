@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}导出 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head compact"><div><span class="rule">EXPORTS / 可复核快照</span><h1>把这一轮带走，<br>也把边界写进去。</h1><p class="deck">导出包包含配对队列、成员名册、意愿记录、有效草稿和隐私检查。队列与名册不含完整联系方式。</p></div><a class="btn ghost" href="/app">回工作台</a></section>
+  <div class="export-summary">
+    <div><span>成员</span><b>{{ counts.members }}</b></div><div><span>配对</span><b>{{ counts.matches }}</b></div><div><span>有效草稿</span><b>{{ counts.active_drafts }}</b></div><div><span>可解锁联系方式的配对</span><b>{{ counts.contact_unlocked }}</b></div>
+  </div>
+  <div class="export-grid">
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">逐个文件</span><h2>可单独下载</h2></div><span class="badge muted">snapshot {{ exports.check.snapshot_at[:10] }}</span></div>
+      <div class="file-list">
+        {% for name, data in exports.files.items() %}
+        <a class="file-row" href="/app/exports/{{ name }}"><span class="mono">{{ name }}</span><span>{{ sizes.get(name, 0) }} bytes</span><span class="hash">{{ exports.hashes.get(name, '')[:12] }}…</span><span>下载 ↓</span></a>
+        {% endfor %}
+      </div>
+    </section>
+    <aside class="side-card">
+      <span class="eyebrow">整包</span>
+      <h3>warm-intro-pack.zip</h3>
+      <p class="fine">{{ pack_size }} bytes · 固定文件顺序与时间戳，便于复算。</p>
+      <a class="btn" href="/app/exports/warm-intro-pack.zip">下载完整包</a>
+      <hr>
+      <span class="eyebrow">隐私检查</span>
+      <p class="fine">{{ exports.check.export_contact_policy }}</p>
+      <div class="mini-kv"><span>待复核</span><b>{{ exports.check.pending_review|length }}</b></div>
+      <div class="mini-kv"><span>待征询</span><b>{{ exports.check.pending_consent|length }}</b></div>
+      <div class="mini-kv"><span>状态分布</span><b>{% for key, value in exports.check.states.items() %}{{ key }} {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</b></div>
+      <a class="textlink" href="/app/exports/check.json">打开 check.json →</a>
+    </aside>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,6 @@
+match_id,member_a,member_b,shared_topics,a_consent,b_consent,state,next_action
+W-005,周沐,陈禾,活动场地,pending,pending,proposed,复核这首配对
+W-003,唐宁,顾言,插画、印刷、展陈,yes,pending,reviewed,记录双方意愿
+W-002,陈禾,许知,产品摄影、活动跟拍、品牌文案,yes,yes,drafted,打开引荐稿
+W-001,林岚,周沐,品牌设计、活动场地,yes,no,declined,查看记录
+W-004,苏禾,方至,社群运营,yes,withdrawn,withdrawn,查看撤回原因

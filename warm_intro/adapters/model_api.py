@@ -40,7 +40,12 @@ class OpenAICompatibleClient:
             raise ModelError("timeout", f"模型请求超过 {TIMEOUT:g} 秒") from exc
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
-            message = "Key 无效或没有权限" if status in (401, 403) else f"模型接口返回 HTTP {status}"
+            if status in (401, 403):
+                message = "Key 无效或没有权限"
+            elif status == 429:
+                message = "模型接口限流，请稍后再试"
+            else:
+                message = f"模型接口返回 HTTP {status}"
             raise ModelError("http", message) from exc
         except httpx.HTTPError as exc:
             raise ModelError("network", "无法连接模型接口；请检查 Base URL 和网络") from exc
@@ -49,23 +54,22 @@ class OpenAICompatibleClient:
             content = payload["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ModelError("protocol", "模型返回不是 OpenAI 兼容格式") from exc
-        return {"content": content}
-
-    def propose_fields(self, text: str) -> dict[str, Any]:
-        result = self._request([
-            {"role": "system", "content": self._prompt()},
-            {"role": "user", "content": text},
-        ])
-        content = result["content"]
         if not isinstance(content, str) or not content.strip():
             raise ModelError("empty", "模型没有返回字段内容")
-        cleaned = content.strip()
-        if cleaned.startswith("```"):
-            cleaned = cleaned.strip("`")
-            if cleaned.startswith("json"):
-                cleaned = cleaned[4:]
+        return {"content": content}
+
+    def propose_fields(self, text: str, task: str = "terms") -> dict[str, Any]:
+        result = self._request([
+            {"role": "system", "content": self._prompt()},
+            {"role": "user", "content": f"TASK={task}\n\n{text}"},
+        ])
+        content = result["content"].strip()
+        if content.startswith("```"):
+            content = content.strip("`")
+            if content.startswith("json"):
+                content = content[4:].lstrip()
         try:
-            parsed = json.loads(cleaned)
+            parsed = json.loads(content)
         except json.JSONDecodeError as exc:
             raise ModelError("json", "模型返回不是合法 JSON；请重试或手动填写") from exc
         if not isinstance(parsed, dict) or not isinstance(parsed.get("fields", {}), dict):

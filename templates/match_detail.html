@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}{{ match.id }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="match-hero">
+    <div>
+      <a class="backlink" href="/app/matches">← 全部配对</a>
+      <span class="eyebrow">{{ match.id }} · 更新于 {{ match.updated_at[:16].replace('T',' ') }}</span>
+      <h1>{{ match.a.name }} <span class="amp">×</span> {{ match.b.name }}</h1>
+      <div class="topic-line">{% for topic in match.shared_topics %}<span class="chip">{{ topic }}</span>{% endfor %}<span class="badge {{ match.state_tone }}">{{ match.state_label }}</span></div>
+    </div>
+    <div class="head-actions"><a class="btn ghost" href="/app/members/{{ match.a.id }}">看 {{ match.a.name }}</a><a class="btn ghost" href="/app/members/{{ match.b.id }}">看 {{ match.b.name }}</a></div>
+  </section>
+
+  <div class="contact-banner {{ 'unlocked' if match.contacts_unlocked else 'locked' }}">
+    <div class="contact-boundary"><span class="eyebrow">联系方式</span>
+      <div class="contact-pair">
+        <span><b>{{ match.a.name }} · {{ match.a_contact }}</b></span>
+        <span><b>{{ match.b.name }} · {{ match.b_contact }}</b></span>
+      </div>
+    </div>
+    <span class="contact-note">{{ '双方已同意，草稿可带联系方式' if match.contacts_unlocked else '双方同意前只显示掩码；模型也不会收到联系方式' }}</span>
+  </div>
+
+  <section class="match-columns">
+    <article class="person-panel">
+      <div class="person-head"><span class="avatar">{{ match.a.name[:1] }}</span><div><span class="eyebrow">{{ match.a.id }}</span><h2>{{ match.a.name }}</h2><p>{{ match.a.role }}{% if match.a.organization %} · {{ match.a.organization }}{% endif %}</p></div></div>
+      <div class="quote-panel compact-quote">
+        <div><span class="taglabel">能提供</span><p>“{{ match.ta.offers_text }}”</p><div class="topic-line">{% for tag in match.ta.offer_tags %}<span class="chip small">{{ tag }}</span>{% endfor %}</div></div>
+        <div><span class="taglabel">想找</span><p>“{{ match.ta.needs_text }}”</p><div class="topic-line">{% for tag in match.ta.need_tags %}<span class="chip small ghost">{{ tag }}</span>{% endfor %}</div></div>
+      </div>
+      <div class="consent-pill {{ match.a_consent }}">{{ match.a.name }}：{{ match.a_consent_label }}</div>
+    </article>
+
+    <section class="reason-panel">
+      <span class="eyebrow">为什么是这一对</span>
+      <h2>共同议题 {{ match.rationale|length }} 条</h2>
+      {% for item in match.rationale %}
+      <div class="reason-item"><span class="mono">0{{ loop.index }}</span><div><b>{{ item.topic }}</b><p><strong>{{ item.provider_name }}</strong> 提供「{{ item.provider_quote }}」<br><strong>{{ item.seeker_name }}</strong> 需要「{{ item.seeker_quote }}」</p></div></div>
+      {% endfor %}
+      {% if match.review_note %}<div class="review-note"><span class="eyebrow">复核备注</span><p>{{ match.review_note }}</p></div>{% endif %}
+      {% if match.state == 'proposed' %}
+      <div class="action-box">
+        <h3>先复核这一对</h3>
+        <p class="fine">确认共同议题足以支撑一次引荐，再分别去问双方意愿。</p>
+        <form method="post" action="/app/matches/{{ match.id }}/review" class="stack-form">
+          <input type="hidden" name="base_revision" value="{{ match.revision }}">
+          <label class="field"><span>复核备注</span><input name="note" maxlength="500" placeholder="例如：双方都在找对方的服务"></label>
+          <button class="btn" type="submit">复核通过，进入征询</button>
+        </form>
+        <form method="post" action="/app/matches/{{ match.id }}/decline" class="inline-form">
+          <input type="hidden" name="base_revision" value="{{ match.revision }}">
+          <input name="note" maxlength="500" placeholder="不引荐的原因">
+          <button class="textbtn danger-text" type="submit">暂不引荐</button>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+
+    <article class="person-panel">
+      <div class="person-head"><span class="avatar alt">{{ match.b.name[:1] }}</span><div><span class="eyebrow">{{ match.b.id }}</span><h2>{{ match.b.name }}</h2><p>{{ match.b.role }}{% if match.b.organization %} · {{ match.b.organization }}{% endif %}</p></div></div>
+      <div class="quote-panel compact-quote">
+        <div><span class="taglabel">能提供</span><p>“{{ match.tb.offers_text }}”</p><div class="topic-line">{% for tag in match.tb.offer_tags %}<span class="chip small">{{ tag }}</span>{% endfor %}</div></div>
+        <div><span class="taglabel">想找</span><p>“{{ match.tb.needs_text }}”</p><div class="topic-line">{% for tag in match.tb.need_tags %}<span class="chip small ghost">{{ tag }}</span>{% endfor %}</div></div>
+      </div>
+      <div class="consent-pill {{ match.b_consent }}">{{ match.b.name }}：{{ match.b_consent_label }}</div>
+    </article>
+  </section>
+
+  <div class="detail-grid lower-grid">
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">双方意愿</span><h2>分开记，不替任何一方点头</h2></div><span class="badge muted">r{{ match.revision }}</span></div>
+      {% if match.state in ('proposed', 'declined', 'withdrawn') %}
+        <p class="notice">当前状态为「{{ match.state_label }}」。{% if match.state == 'proposed' %}先复核这一对，才会出现意愿记录。{% else %}这次配对已关闭，联系方式保持隐藏。{% endif %}</p>
+      {% else %}
+      <div class="consent-forms">
+        {% for member, current in [(match.a, match.a_consent), (match.b, match.b_consent)] %}
+        <form class="consent-form" method="post" action="/app/matches/{{ match.id }}/consent">
+          <input type="hidden" name="base_revision" value="{{ match.revision }}">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <div class="form-person"><span class="avatar small">{{ member.name[:1] }}</span><b>{{ member.name }}</b><span class="badge {{ current }}">{{ match.a_consent_label if member.id == match.a.id else match.b_consent_label }}</span></div>
+          <label class="field"><span>意愿</span><select name="status">
+            <option value="pending" {% if current == 'pending' %}selected{% endif %}>待回应</option>
+            <option value="yes" {% if current == 'yes' %}selected{% endif %}>同意引荐</option>
+            <option value="no" {% if current == 'no' %}selected{% endif %}>拒绝</option>
+            <option value="withdrawn" {% if current == 'withdrawn' %}selected{% endif %}>撤回</option>
+          </select></label>
+          <label class="field"><span>备注</span><input name="note" maxlength="240" value="{{ match.consents|selectattr('member_id','equalto',member.id)|map(attribute='note')|first|default('') }}" placeholder="例如：愿意先聊 20 分钟"></label>
+          <button class="btn ghost" type="submit">记录 {{ member.name }} 的意愿</button>
+        </form>
+        {% endfor %}
+      </div>
+      <p class="fine">每次记录都会递增配对版本；旧页面提交会返回 409。任一方拒绝或撤回，配对立即关闭，草稿失效。</p>
+      {% endif %}
+    </section>
+
+    <aside class="side-card">
+      <span class="eyebrow">结果物</span>
+      {% if match.draft %}
+        <h3>已有一版有效草稿</h3>
+        <a class="draft-teaser" href="/app/drafts/{{ match.draft.id }}"><span class="mono">{{ match.draft.id }} · r{{ match.draft.revision }}</span><b>{{ match.draft.subject }}</b><span>打开可复制草稿 →</span></a>
+        <p class="fine">草稿正文不存联系方式；打开时按当前同意状态追加。</p>
+      {% elif match.state == 'ready' %}
+        <h3>双方都同意了</h3>
+        <p class="fine">现在可以生成含联系方式的引荐稿；也可以先去 AI 助手改措辞。</p>
+        <form method="post" action="/app/matches/{{ match.id }}/draft"><button class="btn" type="submit">生成引荐稿</button></form>
+      {% else %}
+        <h3>还不能生成草稿</h3>
+        <p class="fine">需要先复核配对，并让双方都记录为「同意」。当前 {{ match.a.name }}：{{ match.a_consent_label }}；{{ match.b.name }}：{{ match.b_consent_label }}。</p>
+      {% endif %}
+      <hr>
+      <span class="eyebrow">历史草稿</span>
+      <div class="draft-list-mini">
+        {% for draft in drafts %}<a href="/app/drafts/{{ draft.id }}"><span class="mono">{{ draft.id }}</span><span>{{ draft.subject }}</span><em class="badge {{ 'muted' if draft.status != 'active' else 'good' }}">{{ draft.status }}</em></a>{% else %}<p class="empty">还没有草稿。</p>{% endfor %}
+      </div>
+    </aside>
+  </div>
+
+  <section class="section-block">
+    <div class="section-head"><span class="eyebrow">意愿时间线</span><h2>谁在什么时候回答</h2></div>
+    <div class="timeline">
+      {% for event in events %}<div><b>{{ event.member_id }} · {{ event.status }}</b><span>{{ event.note or '未填写备注' }}</span><small>{{ event.created_at[:16].replace('T',' ') }}</small></div>{% else %}<p class="empty">还没有意愿记录。</p>{% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

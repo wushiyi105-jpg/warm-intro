@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.subject }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell draft-shell">
+  <section class="draft-head">
+    <div><a class="backlink" href="/app/matches/{{ draft.match.id }}">← 回到配对 {{ draft.match.id }}</a><span class="eyebrow">{{ draft.id }} · r{{ draft.revision }} · {{ draft.status }}</span><h1>{{ draft.subject }}</h1></div>
+    <div class="head-actions"><button class="btn" type="button" data-copy-target="draft-copy" {% if draft.status != 'active' %}disabled{% endif %}>复制全文</button><a class="btn ghost" href="/app/drafts/{{ draft.id }}.md">下载 .md</a><button class="btn ghost" type="button" onclick="window.print()">打印</button></div>
+  </section>
+  {% if draft.status != 'active' %}
+  <div class="alert">这版草稿已{{ '被替换' if draft.status == 'superseded' else '失效' }}，不再带联系方式，也不应继续发送。请回到配对看当前状态。</div>
+  {% elif not draft.contacts_unlocked %}
+  <div class="alert">当前配对已不再满足双方同意条件，草稿中的联系方式已关闭。</div>
+  {% endif %}
+  <div class="draft-paper">
+    <div class="draft-meta"><span>{{ draft.match.a.name }} × {{ draft.match.b.name }}</span><span>{{ draft.created_at[:16].replace('T',' ') }}</span><span>{{ draft.match.state_label }}</span></div>
+    <div class="draft-body">{{ draft.body }}</div>
+    {% if draft.contacts %}
+    {% set contact_head, contact_rest = draft.contacts.split('\n', 1) %}
+    <div class="draft-contacts"><span class="eyebrow">{{ contact_head }}</span><pre>{{ contact_rest }}</pre></div>
+    {% else %}
+    <div class="draft-contacts closed"><span class="eyebrow">联系方式</span><p>未解锁。只有双方同意、配对有效且草稿有效时才显示。</p></div>
+    {% endif %}
+  </div>
+  <textarea id="draft-copy" class="sr-only" readonly>{{ draft.full_text }}</textarea>
+  {% if draft.status == 'active' %}
+  <section class="danger-zone"><div><span class="eyebrow">撤回这份草稿</span><p>撤回后正文仍可回看，但不会继续带联系方式，也不能再复制发送。</p></div>
+    <form method="post" action="/app/drafts/{{ draft.id }}/revoke"><input name="reason" maxlength="240" placeholder="撤回原因"><button class="btn danger" type="submit" data-confirm="撤回后这份草稿不能继续发送，确定？">撤回草稿</button></form>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-copy-target]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var el = document.getElementById(btn.dataset.copyTarget);
+    if(!el) return;
+    navigator.clipboard.writeText(el.value).then(function(){
+      var old = btn.textContent; btn.textContent = '已复制'; setTimeout(function(){ btn.textContent = old; }, 1600);
+    }).catch(function(){ el.classList.remove('sr-only'); el.select(); document.execCommand('copy'); });
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% macro pair_card(row, show_actions=True) %}
+<article class="pair {{ 'is-closed' if row.state in ('declined','withdrawn') else '' }}">
+  <header class="pair-head">
+    <div><span class="mono">{{ row.id }}</span><span class="pair-age">{{ row.created_at[:10] }}</span></div>
+    <span class="badge {{ row.state_tone }}">{{ row.state_label }}</span>
+  </header>
+  <div class="pair-grid">
+    <div class="person">
+      <div class="avatar">{{ row.a.name[:1] }}</div>
+      <div class="person-copy">
+        <b>{{ row.a.name }}</b>
+        <small>{{ row.a.role }}{% if row.a.organization %} · {{ row.a.organization }}{% endif %}</small>
+        <div class="tag-block"><span class="taglabel">能提供</span>{% for tag in row.ta.offer_tags %}<span class="chip small">{{ tag }}</span>{% endfor %}</div>
+        <div class="tag-block"><span class="taglabel">想找</span>{% for tag in row.ta.need_tags %}<span class="chip small ghost">{{ tag }}</span>{% endfor %}</div>
+      </div>
+    </div>
+    <div class="reason">
+      <span class="eyebrow">共同议题</span>
+      <div class="topic-line">{% for topic in row.shared_topics %}<span class="chip">{{ topic }}</span>{% endfor %}</div>
+      {% for item in row.rationale[:2] %}
+        <p class="quote-line"><b>{{ item.topic }}</b><span>{{ item.provider_name }}：{{ item.provider_quote }}</span><span>{{ item.seeker_name }}：{{ item.seeker_quote }}</span></p>
+      {% endfor %}
+      {% if row.rationale|length > 2 %}<span class="fine">另有 {{ row.rationale|length - 2 }} 条依据，打开配对查看。</span>{% endif %}
+    </div>
+    <div class="person">
+      <div class="avatar alt">{{ row.b.name[:1] }}</div>
+      <div class="person-copy">
+        <b>{{ row.b.name }}</b>
+        <small>{{ row.b.role }}{% if row.b.organization %} · {{ row.b.organization }}{% endif %}</small>
+        <div class="tag-block"><span class="taglabel">能提供</span>{% for tag in row.tb.offer_tags %}<span class="chip small">{{ tag }}</span>{% endfor %}</div>
+        <div class="tag-block"><span class="taglabel">想找</span>{% for tag in row.tb.need_tags %}<span class="chip small ghost">{{ tag }}</span>{% endfor %}</div>
+      </div>
+    </div>
+  </div>
+  <footer class="pair-foot">
+    <div class="consent-line">
+      <span class="consent {{ row.a_consent }}">{{ row.a.name }}：{{ row.a_consent_label }}</span>
+      <span class="consent {{ row.b_consent }}">{{ row.b.name }}：{{ row.b_consent_label }}</span>
+      <span class="contact-mini">{{ row.a_contact }} / {{ row.b_contact }}</span>
+    </div>
+    {% if show_actions %}<a class="textlink" href="/app/matches/{{ row.id }}">{{ row.action_label }} →</a>{% endif %}
+  </footer>
+</article>
+{% endmacro %}

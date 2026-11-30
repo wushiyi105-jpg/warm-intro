@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}手动配对 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head compact"><div><span class="rule">MATCH / NEW</span><h1>手动发起一对候选</h1><p class="deck">系统仍会先检查双方是否有共同议题；没有共同议题的两个人不会被硬凑成一对。</p></div><a class="btn ghost" href="/app/matches">返回配对</a></section>
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+  <form class="form-card" method="post" action="/app/matches">
+    <section class="form-section">
+      <div class="form-section-head"><span class="eyebrow">01 / 两个人</span><h2>谁和谁可能值得认识</h2></div>
+      <div class="form-grid two">
+        <label class="field"><span>成员 A *</span><select name="member_a_id" required>
+          <option value="">选择成员</option>{% for member in members %}<option value="{{ member.id }}">{{ member.name }} · {{ member.role }}</option>{% endfor %}
+        </select></label>
+        <label class="field"><span>成员 B *</span><select name="member_b_id" required>
+          <option value="">选择成员</option>{% for member in members %}<option value="{{ member.id }}">{{ member.name }} · {{ member.role }}</option>{% endfor %}
+        </select></label>
+      </div>
+      <label class="field"><span>关联请求（可选）</span><select name="request_id"><option value="">不关联</option></select></label>
+      <p class="fine">保存后会生成“待复核”候选，并列出双方能提供/想找的交叉议题。没有任何交叉时，表单会返回具体错误。</p>
+    </section>
+    <div class="form-actions"><button class="btn" type="submit">生成候选</button><a class="btn ghost" href="/app/matches">取消</a></div>
+  </form>
+</main>
+{% endblock %}

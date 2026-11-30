@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}引荐稿 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head compact"><div><span class="rule">DRAFTS / 可复制引荐稿</span><h1>联系方式只在<br>有效草稿里出现。</h1><p class="deck">同一对可以有多版；新版生成后旧版自动标记为被替换。撤回同意或成员撤回意向时，有效草稿会立即失效。</p></div><a class="btn ghost" href="/app">回工作台</a></section>
+  <div class="draft-table-wrap">
+    <table class="data-table">
+      <thead><tr><th>草稿</th><th>配对</th><th>状态</th><th>联系方式</th><th>创建时间</th><th></th></tr></thead>
+      <tbody>
+      {% for draft in drafts %}
+        <tr>
+          <td><a href="/app/drafts/{{ draft.id }}"><b>{{ draft.subject }}</b></a><small>{{ draft.id }} · r{{ draft.revision }}</small></td>
+          <td><a href="/app/matches/{{ draft.match.id }}">{{ draft.match.a.name }} × {{ draft.match.b.name }}</a></td>
+          <td><span class="badge {{ 'good' if draft.status == 'active' else 'muted' }}">{{ draft.status }}</span></td>
+          <td>{% if draft.contacts_unlocked %}<span class="badge good">已解锁</span>{% else %}<span class="badge muted">未解锁</span>{% endif %}</td>
+          <td class="mono">{{ draft.created_at[:16].replace('T',' ') }}</td>
+          <td><a class="textlink" href="/app/drafts/{{ draft.id }}">打开 →</a></td>
+        </tr>
+      {% else %}<tr><td colspan="6"><div class="empty-state"><b>还没有草稿。</b><span>先让一对配对双方都同意。</span></div></td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}

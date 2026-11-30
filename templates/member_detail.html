@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_pair.html" import pair_card %}
+{% block title %}{{ member.name }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="member-hero">
+    <div class="member-hero-main">
+      <a class="backlink" href="/app/members">← 全部成员</a>
+      <div class="member-title"><span class="avatar large">{{ member.name[:1] }}</span><div><span class="eyebrow">{{ member.id }} · {{ member.status }}</span><h1>{{ member.name }}</h1><p>{{ member.role }}{% if member.organization %} · {{ member.organization }}{% endif %}</p></div></div>
+      <div class="contact-card">
+        <span class="eyebrow">联系方式</span>
+        <b>{{ member.contact_display }}</b>
+        <span class="badge {{ 'good' if member.contact_unlocked else 'muted' }}">{{ '已有双方同意的配对' if member.contact_unlocked else '双方同意前保持隐藏' }}</span>
+        <p class="fine">{{ member.contact_note or '未填写联系备注' }}</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      <a class="btn" href="/app/members/{{ member.id }}/edit">编辑资料与意向</a>
+      <a class="btn ghost" href="/app/matches/new">发起配对</a>
+    </div>
+  </section>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">意向原话 · r{{ member.terms.revision }}</span><h2>自己写的，才拿来配对</h2></div><span class="badge muted">来源：{{ member.terms.source_note }}</span></div>
+      <div class="quote-panel">
+        <div><span class="taglabel">能提供</span><p>“{{ member.terms.offers_text }}”</p><div class="topic-line">{% for tag in member.terms.offer_tags %}<span class="chip">{{ tag }}</span>{% endfor %}</div></div>
+        <div><span class="taglabel">想找</span><p>“{{ member.terms.needs_text }}”</p><div class="topic-line">{% for tag in member.terms.need_tags %}<span class="chip ghost">{{ tag }}</span>{% endfor %}</div></div>
+      </div>
+      {% if member.requests %}
+      <div class="request-list"><span class="eyebrow">成员主动提出的请求</span>{% for request in member.requests %}<div class="request-row"><span class="mono">{{ request.id }}</span><span>{{ request.summary }}</span><em>{{ request.status }}</em></div>{% endfor %}</div>
+      {% endif %}
+    </section>
+
+    <aside class="side-card">
+      <span class="eyebrow">下一步</span>
+      {% if member.status == 'active' %}
+      <h3>还愿意被引荐吗？</h3>
+      <p class="fine">撤回后，所有进行中的配对会关闭，有效草稿立即失效，联系方式不再显示。</p>
+      <form class="stack-form" method="post" action="/app/members/{{ member.id }}/withdraw">
+        <input type="hidden" name="base_revision" value="{{ member.terms.revision }}">
+        <label class="field"><span>撤回原因（可选）</span><input name="note" maxlength="240" placeholder="例如：近期不再接新合作"></label>
+        <button class="btn danger" type="submit" data-confirm="撤回后不会自动恢复，确定继续？">撤回这位成员的意向</button>
+      </form>
+      {% else %}<p class="badge bad">已撤回，不再进入新的配对。</p>{% endif %}
+    </aside>
+  </div>
+
+  <section class="section-block">
+    <div class="section-head"><span class="eyebrow">这位成员的配对</span><h2>{{ member.matches|length }} 对</h2></div>
+    <div class="pair-list">{% for row in member.matches %}{{ pair_card(row) }}{% else %}<div class="empty-state"><b>还没有配对。</b><span>去配对页选另一位成员，或让管理员扫描候选。</span></div>{% endfor %}</div>
+  </section>
+
+  {% if activities %}
+  <section class="section-block"><div class="section-head"><span class="eyebrow">动作记录</span><h2>可回看</h2></div>
+    <div class="timeline">{% for item in activities %}<div><b>{{ item.event }}</b><span>{{ item.detail }}</span><small>{{ item.created_at[:16].replace('T',' ') }}</small></div>{% endfor %}</div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

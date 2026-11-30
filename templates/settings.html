@@ -1,24 +1,27 @@
 {% extends "base.html" %}
 {% block title %}设置 · {{ p.name }}{% endblock %}
 {% block body %}
-<section class="pagehead">
-  <p class="eyebrow">本机设置</p>
-  <h1>先确认称呼和单位。</h1>
-  <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
-</section>
-<section class="grid two">
-  <article class="card">
-    <h2>工作资料</h2>
-    <form method="post" action="/app/settings">
-      <label>显示名<input name="display_name" value="{{ settings.display_name }}"></label>
-      <label>默认单位<input name="unit" value="{{ settings.unit }}"></label>
-      <div class="actionline"><button class="btn" type="submit">保存</button></div>
+<main class="shell narrow">
+  <section class="page-head compact"><div><span class="rule">SETTINGS / 本机</span><h1>只改称呼和社群名，<br>不动业务规则。</h1><p class="deck">管理员显示名会出现在页脚和记录里；社群名会显示在落地页和导出说明里。</p></div><a class="btn ghost" href="/app">回工作台</a></section>
+  <div class="settings-grid">
+    <form class="form-card" method="post" action="/app/settings">
+      <section class="form-section"><div class="form-section-head"><span class="eyebrow">身份</span><h2>本机管理员</h2></div>
+        <label class="field"><span>显示名</span><input name="display_name" value="{{ settings.display_name }}" maxlength="40"></label>
+        <label class="field"><span>社群名称</span><input name="unit" value="{{ settings.unit }}" maxlength="20"></label>
+        <label class="field"><span>时区</span><input value="Asia/Shanghai（UTC+8）" disabled></label>
+        <p class="fine">数据文件在 data/warm-intro.db；设置文件在 data/settings.json。模型 Key 不落明文。</p>
+      </section>
+      <div class="form-actions"><button class="btn" type="submit">保存设置</button><a class="btn ghost" href="/app/settings/ai">模型设置</a></div>
     </form>
-  </article>
-  <article class="card">
-    <div class="cardhead"><h2>模型连接</h2><a class="textlink" href="/app/settings/ai">打开模型设置</a></div>
-    <p class="muted">{% if ai.configured %}已配置 {{ ai.model }}{% if ai.verified %}，已验证{% endif %}。{% else %}尚未配置完整。{% endif %}</p>
-    <p class="muted">Key 以 Fernet 密文保存，页面只显示末四位。</p>
-  </article>
-</section>
+    <aside class="side-card">
+      <span class="eyebrow">模型</span>
+      <h3>{{ ai.model or '未配置' }}</h3>
+      <p class="fine">{{ ai.key_mask }}{% if ai.verified %} · 上次测试通过{% else %} · 未验证{% endif %}</p>
+      <a class="textlink" href="/app/settings/ai">管理模型连接 →</a>
+      <hr>
+      <span class="eyebrow">不会自动做的事</span>
+      <ul class="plain-list"><li>自动替成员同意</li><li>把联系方式交给模型</li><li>把样例数据说成真实用户</li></ul>
+    </aside>
+  </div>
+</main>
 {% endblock %}
