@@ -39,6 +39,7 @@ jobs:
         run: uv run mypy warm_intro
 
       - name: Dependency audit
+        if: matrix.python-version == '3.12'
         run: uv run pip-audit
 
       - name: Pytest with coverage and JUnit
