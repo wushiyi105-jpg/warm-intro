@@ -23,7 +23,7 @@ Warm Intro 只处理引荐里最关键的一刻：不是管理员替两个人决
 ## 跑起来
 
 ```powershell
-uv sync --locked
+uv sync --locked --default-index https://pypi.org/simple
 uv run python -m warm_intro seed --reset
 uv run python -m warm_intro web --port 8000
 ```

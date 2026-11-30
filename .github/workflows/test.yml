@@ -12,6 +12,7 @@ permissions:
 
 env:
   UV_LINK_MODE: copy
+  UV_DEFAULT_INDEX: https://pypi.org/simple
 
 jobs:
   quality:
