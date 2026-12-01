@@ -3,6 +3,7 @@
 {% block body %}
 <main class="shell narrow">
   <section class="page-head compact"><div><span class="rule">SETTINGS / 本机</span><h1>只改称呼和社群名，<br>不动业务规则。</h1><p class="deck">管理员显示名会出现在页脚和记录里；社群名会显示在落地页和导出说明里。</p></div><a class="btn ghost" href="/app">回工作台</a></section>
+  {% if saved %}<div class="notice good-note">设置已保存。刷新后仍会保留；模型 Key 不在这里显示。</div>{% endif %}
   <div class="settings-grid">
     <form class="form-card" method="post" action="/app/settings">
       <section class="form-section"><div class="form-section-head"><span class="eyebrow">身份</span><h2>本机管理员</h2></div>

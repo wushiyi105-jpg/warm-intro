@@ -247,7 +247,7 @@ def build_exports() -> dict[str, Any]:
     )
     check = {
         "product": "Warm Intro",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "snapshot_at": SNAPSHOT_AT,
         "members": len(members),
         "matches": len(matches),
@@ -261,7 +261,7 @@ def build_exports() -> dict[str, Any]:
     }
     check_json = (json.dumps(check, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     readme = (
-        "Warm Intro v0.1.2 导出包\n"
+        "Warm Intro v0.1.3 导出包\n"
         "\n"
         "intro-queue.csv：配对、共同议题、双方意愿和当前状态；不含联系方式。\n"
         "members.csv：成员名册与意向标签；联系方式仅列掩码。\n"

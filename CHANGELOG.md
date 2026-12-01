@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.1.3 · 2026-12-01
+
+- 修复 terms/intro 的原始自由文本外发边界：`prepare_terms_input()` / `prepare_intro_input()` 在调用模型前清洗公开文本，显式私有段、手机号、座机、邮箱、证件号、银行卡号、微信号和 QQ 号只留在本机。
+- AI 助手改为「先预览、再确认」：表单拆成公开文本、仅本机备注、联系方式三栏；`POST /app/assistant/preview` 展示实际 `TASK=...` user content 和本机保留项，勾选 `confirm=yes` 后才调用模型。
+- `generate_terms_draft()` / `generate_intro_draft()` 返回 `sent_text` 与 `withheld`；草稿只保存清洗后的公开文本，页面可展开查看实际发送内容。
+- 设置页 `POST /app/settings` 改为 303 到 `?saved=1`，页面显示“设置已保存。”；去掉查询参数刷新后提示消失、值保留。
+- 新增 `docs/AI-INPUT-EVIDENCE.json`、`docs/SETTINGS-SAVE-EVIDENCE.json` 和 4 张截图；截图总数 22 → 26。
+- 版本号 `0.1.2` → `0.1.3`，CI health/export 断言同步，`uv.lock` 项目版本更新。
+- 已知边界：真实用户 0、真实模型 Key 未代验、手机键盘/弱网/Safari/旧安卓未真机实测、Docker 只在 CI。
+
 ## 0.1.2 · 2026-12-01
 
 - 从 v0.1.1 的「CSV 成员/同意匹配器」重做为完整引荐工作台：成员意向 → 共同议题 → 配对复核 → 双方分别同意 → 联系方式解锁 → 可复制引荐稿 → 导出。

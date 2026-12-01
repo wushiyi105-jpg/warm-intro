@@ -1,0 +1,67 @@
+{
+  "version": "0.1.3",
+  "captured_at": "2026-12-01T15:00:00+08:00",
+  "method": "prepare_terms_input() / prepare_intro_input() before ModelClient.propose_fields(); tests/test_ai.py + tests/test_web.py cover the same path",
+  "boundary": "公开文本先在本机清洗；显式私有段、手机号、座机、邮箱、证件号、银行卡号、微信号和 QQ 号只留在本机。",
+  "model_destination": "https://api.example.com/v1 · synthetic-model（截图用假配置，未发真实请求）",
+  "checks": {
+    "terms": {
+      "input_sample": "我是顾南，电话 13800001001，邮箱 gu@example.com。\n私有特征：只在周六下午核验。\n想找场地布置。",
+      "local_only_notes": "内部备注：只接受线下见面。",
+      "local_only_contact": "微信 abc12345",
+      "public_text": "我是顾南，电话 [已隐去手机号]，邮箱 [已隐去邮箱]。\n想找场地布置。",
+      "actual_user_content": "TASK=terms\n\n我是顾南，电话 [已隐去手机号]，邮箱 [已隐去邮箱]。\n想找场地布置。",
+      "withheld": [
+        "显式私有段 1 处",
+        "仅本机备注 1 处",
+        "联系方式 1 处",
+        "邮箱 1 处",
+        "手机号 1 处"
+      ],
+      "contains_phone": false,
+      "contains_email": false,
+      "contains_private_feature": false
+    },
+    "intro": {
+      "context_sample": {
+        "match_id": "W-099",
+        "shared_topics": [
+          "品牌文案"
+        ],
+        "members": [
+          {
+            "name": "许知",
+            "role": "品牌顾问",
+            "organization": "知禾",
+            "offers_text": "电话 13800001002，邮箱 a@b.com",
+            "needs_text": "想找产品摄影。"
+          },
+          {
+            "name": "陈禾",
+            "role": "摄影师",
+            "organization": "禾光",
+            "offers_text": "产品摄影与活动跟拍。",
+            "needs_text": "私有特征：晚上不接电话。"
+          }
+        ],
+        "rationale": [
+          {
+            "topic": "品牌文案",
+            "provider_quote": "微信：abcde12345",
+            "seeker_quote": "想把品牌故事讲清楚。"
+          }
+        ]
+      },
+      "actual_user_content": "TASK=intro\n\n{\n  \"match_id\": \"W-099\",\n  \"shared_topics\": [\n    \"品牌文案\"\n  ],\n  \"members\": [\n    {\n      \"name\": \"许知\",\n      \"role\": \"品牌顾问\",\n      \"organization\": \"知禾\",\n      \"offers_text\": \"电话 [已隐去手机号]，邮箱 [已隐去邮箱]\",\n      \"needs_text\": \"想找产品摄影。\"\n    },\n    {\n      \"name\": \"陈禾\",\n      \"role\": \"摄影师\",\n      \"organization\": \"禾光\",\n      \"offers_text\": \"产品摄影与活动跟拍。\",\n      \"needs_text\": \"\"\n    }\n  ],\n  \"rationale\": [\n    {\n      \"topic\": \"品牌文案\",\n      \"provider_quote\": \"\",\n      \"seeker_quote\": \"想把品牌故事讲清楚。\"\n    }\n  ]\n}",
+      "withheld": [
+        "显式私有段 2 处",
+        "邮箱 1 处",
+        "手机号 1 处"
+      ],
+      "contains_phone": false,
+      "contains_email": false,
+      "contains_private_feature": false,
+      "contains_wechat": false
+    }
+  }
+}

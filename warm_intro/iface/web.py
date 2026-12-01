@@ -15,7 +15,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from warm_intro.adapters import db
 from warm_intro.adapters.model_api import OpenAICompatibleClient
 from warm_intro.app import service
-from warm_intro.app.assistant import generate_intro_draft, generate_terms_draft
+from warm_intro.app.assistant import (
+    generate_intro_draft,
+    generate_terms_draft,
+    prepare_intro_input,
+    prepare_terms_input,
+)
 from warm_intro.app.service import execute
 from warm_intro.domain._base import DomainError, NotFound, RevisionConflict
 from warm_intro.domain.intro import TOPIC_VOCAB
@@ -117,6 +122,39 @@ def _assistant_context(match: dict[str, Any]) -> dict[str, Any]:
         ],
         "rationale": match.get("rationale", []),
     }
+
+
+def _assistant_page_context(task: str, text: str, member_id: str, match_id: str,
+                            private_text: str = "", contact_text: str = "") -> dict[str, Any]:
+    task = "intro" if task == "intro" else "terms"
+    return {
+        "ai": settings_store.ai_view(), "text": text, "proposal": None, "draft_id": "",
+        "error": "", "task": task, "member_id": member_id, "match_id": match_id,
+        "members": service.member_cards(), "matches": service.all_matches(),
+        "preview": None, "withheld": [], "private_text": private_text, "contact_text": contact_text,
+    }
+
+
+def _build_assistant_preview(task: str, text: str, private_text: str, contact_text: str,
+                             match_id: str) -> dict[str, Any]:
+    task = "intro" if task == "intro" else "terms"
+    if task == "intro":
+        match = service.get_match_card(match_id) if match_id else None
+        if match is None:
+            raise ModelError("match_missing", "先选择一个已复核的配对")
+        prepared = prepare_intro_input(_assistant_context(match), text)
+        return {
+            "task": "intro", "payload": prepared["payload"], "public_text": prepared["public_text"],
+            "withheld": prepared["withheld"], "private_chars": len(private_text.strip()),
+            "contact_chars": len(contact_text.strip()), "target_id": match_id,
+        }
+    prepared = prepare_terms_input(text, private_text, contact_text)
+    return {
+        "task": "terms", "payload": prepared["payload"], "public_text": prepared["public_text"],
+        "withheld": prepared["withheld"], "private_chars": len(private_text.strip()),
+        "contact_chars": len(contact_text.strip()), "target_id": "",
+    }
+
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -404,22 +442,45 @@ def export_download(name: str):
 
 @app.get("/app/assistant", response_class=HTMLResponse)
 def assistant_page(request: Request):
-    return _page(request, "assistant.html", {
-        "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "",
-        "error": "", "task": "terms", "member_id": "", "match_id": "",
-        "members": service.member_cards(), "matches": service.all_matches(),
-    })
+    return _page(request, "assistant.html", _assistant_page_context("terms", "", "", ""))
+
+
+@app.post("/app/assistant/preview")
+def assistant_preview(request: Request, task: str = Form("terms"), text: str = Form(""),
+                      private_text: str = Form(""), contact_text: str = Form(""),
+                      member_id: str = Form(""), match_id: str = Form("")):
+    context = _assistant_page_context(task, text, member_id, match_id, private_text, contact_text)
+    try:
+        preview = _build_assistant_preview(task, text, private_text, contact_text, match_id)
+    except (ModelError, SettingsError) as exc:
+        context["error"] = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _page(request, "assistant.html", context)
+    context.update({"preview": preview, "text": preview["public_text"], "withheld": preview["withheld"]})
+    return _page(request, "assistant.html", context)
 
 
 @app.post("/app/assistant")
 def assistant_run(request: Request, task: str = Form("terms"), text: str = Form(""),
-                  member_id: str = Form(""), match_id: str = Form("")):
-    ai = settings_store.ai_view()
-    context = {
-        "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": "",
-        "task": task, "member_id": member_id, "match_id": match_id,
-        "members": service.member_cards(), "matches": service.all_matches(),
-    }
+                  private_text: str = Form(""), contact_text: str = Form(""),
+                  member_id: str = Form(""), match_id: str = Form(""), confirm: str = Form("")):
+    context = _assistant_page_context(task, text, member_id, match_id, private_text, contact_text)
+    task = context["task"]
+    ai = context["ai"]
+    if not ai.get("configured"):
+        context["error"] = "尚未保存完整的 Base URL、模型名和 Key；可以先手填，不会用本地规则假装模型成功。"
+        return _page(request, "assistant.html", context)
+    if confirm != "yes":
+        try:
+            preview = _build_assistant_preview(task, text, private_text, contact_text, match_id)
+        except (ModelError, SettingsError) as exc:
+            context["error"] = exc.message if isinstance(exc, ModelError) else str(exc)
+            return _page(request, "assistant.html", context)
+        context.update({
+            "preview": preview, "text": preview["public_text"], "withheld": preview["withheld"],
+            "error": "请先查看发送预览并勾选确认；模型尚未收到请求。",
+        })
+        return _page(request, "assistant.html", context)
+
     config = settings_store.ai_config()
     if config is None:
         context["error"] = "尚未保存完整的 Base URL、模型名和 Key；可以先手填，不会用本地规则假装模型成功。"
@@ -430,13 +491,20 @@ def assistant_run(request: Request, task: str = Form("terms"), text: str = Form(
             match = service.get_match_card(match_id) if match_id else None
             if match is None:
                 raise ModelError("match_missing", "先选择一个已复核的配对")
-            proposal = generate_intro_draft(_assistant_context(match), build_model_client(config), model_label)
+            prepared = prepare_intro_input(_assistant_context(match), text)
+            proposal = generate_intro_draft(prepared["context"], build_model_client(config), model_label)
+            target_id = match_id
+            saved_text = proposal["sent_text"]
         else:
-            proposal = generate_terms_draft(text, build_model_client(config), model_label)
-            task = "terms"
-        draft_id = db.save_assistant_draft(task, match_id if task == "intro" else member_id,
-                                           text, proposal["fields"], proposal, model_label)
-        context.update({"proposal": proposal, "draft_id": draft_id, "error": ""})
+            prepared = prepare_terms_input(text, private_text, contact_text)
+            proposal = generate_terms_draft(prepared["public_text"], build_model_client(config), model_label)
+            target_id = member_id
+            saved_text = proposal["sent_text"]
+        proposal["withheld"] = prepared["withheld"]
+        draft_id = db.save_assistant_draft(task, target_id, saved_text, proposal["fields"],
+                                           proposal, model_label)
+        context.update({"proposal": proposal, "draft_id": draft_id, "error": "",
+                        "text": prepared["public_text"], "withheld": proposal["withheld"]})
     except SettingsError as exc:
         context["error"] = str(exc)
     except ModelError as exc:
@@ -468,14 +536,16 @@ def me(request: Request):
 
 
 @app.get("/app/settings")
-def settings_page(request: Request):
-    return _page(request, "settings.html", {"settings": load_settings(), "ai": settings_store.ai_view()})
+def settings_page(request: Request, saved: int = 0):
+    return _page(request, "settings.html", {
+        "settings": load_settings(), "ai": settings_store.ai_view(), "saved": bool(saved),
+    })
 
 
 @app.post("/app/settings")
 def save_profile(display_name: str = Form("本机管理员"), unit: str = Form("城南共创社")):
     settings_store.save_profile(display_name, unit)
-    return RedirectResponse("/app/settings", status_code=303)
+    return RedirectResponse("/app/settings?saved=1", status_code=303)
 
 
 @app.get("/app/settings/ai")

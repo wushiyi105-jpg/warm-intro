@@ -153,8 +153,12 @@ def test_legacy_csv_entry_and_exports(client):
 
 
 class FakeModel:
+    def __init__(self):
+        self.seen = []
+
     def propose_fields(self, text: str, task: str = "terms"):
         assert text.strip()
+        self.seen.append((text, task))
         if task == "intro":
             return {"fields": {"subject": "把品牌故事和产品拍摄接上", "body": "这是一版基于双方原话的引荐草稿。"},
                     "missing": [], "notes": []}
@@ -192,7 +196,10 @@ def test_ai_failure_keeps_text(tmp_path, monkeypatch, client):
     monkeypatch.setattr(web, "settings_store", store)
     monkeypatch.setattr(web, "build_model_client", lambda config: FailingModel())
     text = "这是一段不能丢的原文"
-    response = client.post("/app/assistant", data={"text": text, "task": "terms"})
+    preview = client.post("/app/assistant/preview", data={"text": text, "task": "terms"})
+    assert preview.status_code == 200
+    assert "发送预览" in preview.text
+    response = client.post("/app/assistant", data={"text": text, "task": "terms", "confirm": "yes"})
     assert response.status_code == 200
     assert text in response.text
     assert "模型请求超过 20 秒" in response.text
@@ -202,11 +209,17 @@ def test_ai_terms_preview_and_apply(tmp_path, monkeypatch, client):
     store = SettingsStore(tmp_path / "settings.json")
     store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
     monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel())
-    response = client.post("/app/assistant", data={"text": "顾南的原文", "task": "terms"})
+    model = FakeModel()
+    monkeypatch.setattr(web, "build_model_client", lambda config: model)
+    preview = client.post("/app/assistant/preview", data={"text": "顾南的原文", "task": "terms"})
+    assert preview.status_code == 200
+    assert "发送预览" in preview.text
+    assert "TASK=terms" in preview.text
+    response = client.post("/app/assistant", data={"text": "顾南的原文", "task": "terms", "confirm": "yes"})
     assert response.status_code == 200
     assert "待确认" in response.text
     assert "带着草稿去登记成员" in response.text
+    assert model.seen and model.seen[0][1] == "terms"
     match = re.search(r'action="/app/assistant/(A-[A-Z0-9]+)/apply"', response.text)
     assert match, response.text
     applied = client.post(f"/app/assistant/{match.group(1)}/apply", follow_redirects=False)
@@ -220,10 +233,16 @@ def test_ai_intro_preview_and_apply(tmp_path, monkeypatch, client):
     store = SettingsStore(tmp_path / "settings.json")
     store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
     monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel())
-    response = client.post("/app/assistant", data={"task": "intro", "match_id": "W-002"})
+    model = FakeModel()
+    monkeypatch.setattr(web, "build_model_client", lambda config: model)
+    preview = client.post("/app/assistant/preview", data={"task": "intro", "match_id": "W-002"})
+    assert preview.status_code == 200
+    assert "发送预览" in preview.text
+    assert "TASK=intro" in preview.text
+    response = client.post("/app/assistant", data={"task": "intro", "match_id": "W-002", "confirm": "yes"})
     assert response.status_code == 200
     assert "确认措辞" in response.text
+    assert model.seen and model.seen[0][1] == "intro"
     match = re.search(r'action="/app/assistant/(A-[A-Z0-9]+)/apply"', response.text)
     assert match, response.text
     applied = client.post(f"/app/assistant/{match.group(1)}/apply", follow_redirects=False)
@@ -231,6 +250,65 @@ def test_ai_intro_preview_and_apply(tmp_path, monkeypatch, client):
     draft = client.get(applied.headers["location"])
     assert "这是一版基于双方原话的引荐草稿" in draft.text
     assert "xuzhi@example.com" in draft.text
+
+
+def test_assistant_preview_redacts_contacts_and_private_text(tmp_path, monkeypatch, client):
+    store = SettingsStore(tmp_path / "settings.json")
+    store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
+    monkeypatch.setattr(web, "settings_store", store)
+    model = FakeModel()
+    monkeypatch.setattr(web, "build_model_client", lambda config: model)
+    text = "我是顾南，电话 13800001001，邮箱 gu@example.com。\n私有特征：只在周六下午核验。\n想找场地布置。"
+    preview = client.post("/app/assistant/preview", data={
+        "text": text, "task": "terms", "private_text": "内部备注", "contact_text": "微信 abc12345",
+    })
+    assert preview.status_code == 200
+    assert "13800001001" not in preview.text
+    assert "gu@example.com" not in preview.text
+    assert "只在周六下午核验" not in preview.text
+    assert "[已隐去手机号]" in preview.text
+    assert "私有备注" in preview.text
+    response = client.post("/app/assistant", data={
+        "text": text, "task": "terms", "private_text": "内部备注", "contact_text": "微信 abc12345",
+        "confirm": "yes",
+    })
+    assert response.status_code == 200
+    assert model.seen
+    sent = model.seen[0][0]
+    assert "13800001001" not in sent
+    assert "gu@example.com" not in sent
+    assert "只在周六下午核验" not in sent
+    assert "abc12345" not in sent
+    assert "私有特征" not in sent
+
+
+def test_assistant_requires_confirmation_before_model_call(tmp_path, monkeypatch, client):
+    store = SettingsStore(tmp_path / "settings.json")
+    store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
+    monkeypatch.setattr(web, "settings_store", store)
+    model = FakeModel()
+    monkeypatch.setattr(web, "build_model_client", lambda config: model)
+    response = client.post("/app/assistant", data={"text": "顾南的原文", "task": "terms"})
+    assert response.status_code == 200
+    assert "请先查看发送预览并勾选确认" in response.text
+    assert not model.seen
+
+
+def test_settings_save_persists_after_redirect(tmp_path, monkeypatch, client):
+    store = SettingsStore(tmp_path / "settings.json")
+    monkeypatch.setattr(web, "settings_store", store)
+    response = client.post("/app/settings", data={"display_name": "引荐台值班", "unit": "城西共创社"},
+                           follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/app/settings?saved=1"
+    saved = client.get("/app/settings?saved=1")
+    assert "设置已保存。" in saved.text
+    assert "引荐台值班" in saved.text
+    assert "城西共创社" in saved.text
+    refreshed = client.get("/app/settings")
+    assert "设置已保存。" not in refreshed.text
+    assert "引荐台值班" in refreshed.text
+    assert "城西共创社" in refreshed.text
 
 
 def test_settings_save_encrypts_key(tmp_path, monkeypatch, client):

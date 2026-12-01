@@ -78,7 +78,7 @@ examples/
 - `mask_email()` / `mask_phone()` keep only a recognisable shape. Member lists, member details, match queues, match details and the three CSV exports use masks only.
 - `contact_block()` emits full contacts only when both sides consented, terms are active, the match was reviewed and the draft is active. The match page's `a_contact` / `b_contact` fields are always masked.
 - A member detail page with an active draft still shows only masks and “已有双方同意的配对”.
-- AI context never includes email, phone or masks. Email/phone-like strings in model output are replaced by `redact_contacts()`. The model cannot write to the database, send messages or change permissions.
+- Before any model call, public text is sanitised locally: explicit private sections, mobile/landline numbers, email addresses, ID numbers, bank cards, WeChat IDs and QQ numbers stay on the machine and never enter `propose_fields()` user content. Email/phone-like strings in model output are still replaced by `redact_contacts()`. The model cannot write to the database, send messages or change permissions.
 - After a decline, withdrawal or draft revocation, the draft body remains readable but the contact block is locked and the copied text no longer includes contacts.
 
 ## AI assistant
@@ -87,6 +87,8 @@ examples/
 
 - `terms`: turn a member's own description into offers, needs and controlled topic tags; every field is marked pending review.
 - `intro`: draft introduction wording from public topics and both members' own words; contact details are never sent.
+
+The form separates public text, local-only notes and contact details. `POST /app/assistant/preview` shows the actual `TASK=...` user content and every locally withheld item; the model is called only after the user checks `confirm=yes`. Both `terms` and `intro` sanitise again immediately before sending. Drafts store only the sanitised public text, and the result page can expand the actual sent content. Saving `/app/settings` redirects 303 to `?saved=1` and shows “设置已保存.”; the notice disappears after a plain refresh while the values remain.
 
 `/app/settings/ai` accepts an OpenAI-compatible `/chat/completions` endpoint. Saving stores configuration without calling the model; “Test connection” sends one minimal request. The key is encrypted with Fernet and only the last four characters are shown. Missing key, authentication failure, rate limiting, timeout, empty content and JSON protocol errors all have explicit states; the user can continue by hand. There is no local-rule fallback pretending to be AI. CI never calls a third-party model; real model verification needs your own key.
 
@@ -126,7 +128,7 @@ CI runs on Python 3.10 and 3.12: locked sync, Ruff, mypy, pytest + coverage (≥
 
 Screenshots are real Playwright/Chromium captures from this build, not mockups. See `assets/shots/`, `assets/shots-metrics.json` and `assets/demo.gif`.
 
-- 22 captures cover landing, workbench, member list/new/detail, match list/review/consent/drafted, draft, exports, assistant, model settings, 768/390 layouts, 404 and a real 409.
+- 26 captures cover landing, workbench, member list/new/detail, match list/review/consent/drafted, draft, exports, assistant (including send preview), model settings, settings save/refresh, 768/390 layouts, 404 and a real 409.
 - At 1280 / 768 / 390 the page `scrollWidth` equals `innerWidth`; there is no horizontal page overflow.
 - The real 409 comes from two browser contexts opening the same member edit page: the first save increments the revision, the second submits an old `base_revision` and is refused.
 - A real browser form path was exercised with Playwright: create a member (including checkbox topics) → review `W-005` → record both consents → generate draft `D-002` → return to the workbench and confirm contacts are still masked.
