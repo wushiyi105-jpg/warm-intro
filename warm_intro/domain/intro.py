@@ -4,6 +4,7 @@
 方便 Web、CLI 和测试复用同一套判断。模型只能提出候选字段，不能绕过这里的
 双方同意检查和联系方式白名单。
 """
+
 from __future__ import annotations
 
 import re
@@ -172,27 +173,35 @@ def quote_for_tag(raw: str, tag: str) -> str:
     return value.rstrip("。！？；，, ")
 
 
-def shared_rationale(a: dict[str, Any], ta: dict[str, Any],
-                     b: dict[str, Any], tb: dict[str, Any]) -> list[dict[str, str]]:
+def shared_rationale(
+    a: dict[str, Any], ta: dict[str, Any], b: dict[str, Any], tb: dict[str, Any]
+) -> list[dict[str, str]]:
     """只把 A 提供→B 需要、B 提供→A 需要这两个方向写成理由。"""
     out: list[dict[str, str]] = []
     seen: set[tuple[str, str, str]] = set()
 
-    def add(topic: str, provider: dict[str, Any], provider_terms: dict[str, Any],
-            seeker: dict[str, Any], seeker_terms: dict[str, Any]) -> None:
+    def add(
+        topic: str,
+        provider: dict[str, Any],
+        provider_terms: dict[str, Any],
+        seeker: dict[str, Any],
+        seeker_terms: dict[str, Any],
+    ) -> None:
         key = (topic, provider["id"], seeker["id"])
         if key in seen:
             return
         seen.add(key)
-        out.append({
-            "topic": topic,
-            "provider_id": provider["id"],
-            "provider_name": provider["name"],
-            "provider_quote": quote_for_tag(provider_terms.get("offers_text", ""), topic),
-            "seeker_id": seeker["id"],
-            "seeker_name": seeker["name"],
-            "seeker_quote": quote_for_tag(seeker_terms.get("needs_text", ""), topic),
-        })
+        out.append(
+            {
+                "topic": topic,
+                "provider_id": provider["id"],
+                "provider_name": provider["name"],
+                "provider_quote": quote_for_tag(provider_terms.get("offers_text", ""), topic),
+                "seeker_id": seeker["id"],
+                "seeker_name": seeker["name"],
+                "seeker_quote": quote_for_tag(seeker_terms.get("needs_text", ""), topic),
+            }
+        )
 
     for topic in ta.get("offer_tags", []):
         if topic in tb.get("need_tags", []):
@@ -229,12 +238,18 @@ def terms_active(terms_by_member: dict[str, dict[str, Any]], match: dict[str, An
     return a.get("status") == "active" and b.get("status") == "active"
 
 
-def match_state(match: dict[str, Any], consents: list[dict[str, Any]],
-                terms_by_member: dict[str, dict[str, Any]],
-                draft: dict[str, Any] | None = None) -> str:
+def match_state(
+    match: dict[str, Any],
+    consents: list[dict[str, Any]],
+    terms_by_member: dict[str, dict[str, Any]],
+    draft: dict[str, Any] | None = None,
+) -> str:
     statuses = {text(item.get("member_id")): item.get("status") for item in consents}
-    if (match.get("status") == "withdrawn" or "withdrawn" in statuses.values()
-            or not terms_active(terms_by_member, match)):
+    if (
+        match.get("status") == "withdrawn"
+        or "withdrawn" in statuses.values()
+        or not terms_active(terms_by_member, match)
+    ):
         return "withdrawn"
     if match.get("status") == "declined" or "no" in statuses.values():
         return "declined"
@@ -245,8 +260,9 @@ def match_state(match: dict[str, Any], consents: list[dict[str, Any]],
     return "reviewed"
 
 
-def can_generate_draft(match: dict[str, Any], consents: list[dict[str, Any]],
-                       terms_by_member: dict[str, dict[str, Any]]) -> bool:
+def can_generate_draft(
+    match: dict[str, Any], consents: list[dict[str, Any]], terms_by_member: dict[str, dict[str, Any]]
+) -> bool:
     """双方明确同意、条款仍有效、配对已复核后，才允许生成含联系方式的草稿。"""
     if match.get("status") in ("proposed", "declined", "withdrawn", "closed"):
         return False
@@ -255,8 +271,9 @@ def can_generate_draft(match: dict[str, Any], consents: list[dict[str, Any]],
     return both_consented(match, consents)
 
 
-def contacts_unlocked(match: dict[str, Any], consents: list[dict[str, Any]],
-                      terms_by_member: dict[str, str | dict[str, Any]]) -> bool:
+def contacts_unlocked(
+    match: dict[str, Any], consents: list[dict[str, Any]], terms_by_member: dict[str, str | dict[str, Any]]
+) -> bool:
     return can_generate_draft(match, consents, terms_by_member)  # type: ignore[arg-type]
 
 
@@ -283,10 +300,15 @@ def _clean_quote(value: Any) -> str:
     return one_line(value, 300)
 
 
-def build_draft_body(match: dict[str, Any], a: dict[str, Any], b: dict[str, Any],
-                     ta: dict[str, Any], tb: dict[str, Any],
-                     consents: list[dict[str, Any]],
-                     rationale: list[dict[str, str]] | None = None) -> str:
+def build_draft_body(
+    match: dict[str, Any],
+    a: dict[str, Any],
+    b: dict[str, Any],
+    ta: dict[str, Any],
+    tb: dict[str, Any],
+    consents: list[dict[str, Any]],
+    rationale: list[dict[str, str]] | None = None,
+) -> str:
     """生成不含联系方式正文；联系方式由渲染/导出层按同意状态追加。"""
     reasons = rationale if rationale is not None else shared_rationale(a, ta, b, tb)
     if not reasons:
@@ -325,16 +347,17 @@ def subject_for(a: dict[str, Any], b: dict[str, Any], topics: list[str]) -> str:
     return f"{a['name']} × {b['name']}：{topic_text}"
 
 
-def contact_block(match: dict[str, Any], a: dict[str, Any], b: dict[str, Any],
-                  consents: list[dict[str, Any]], terms_by_member: dict[str, dict[str, Any]]) -> str:
+def contact_block(
+    match: dict[str, Any],
+    a: dict[str, Any],
+    b: dict[str, Any],
+    consents: list[dict[str, Any]],
+    terms_by_member: dict[str, dict[str, Any]],
+) -> str:
     """只有双方同意时才返回完整联系方式。"""
     if not can_generate_draft(match, consents, terms_by_member):
         return ""
-    return (
-        "联系方式（双方已授权）：\n"
-        f"- {a['name']} · {full_contact(a)}\n"
-        f"- {b['name']} · {full_contact(b)}\n"
-    )
+    return f"联系方式（双方已授权）：\n- {a['name']} · {full_contact(a)}\n- {b['name']} · {full_contact(b)}\n"
 
 
 def redact_contacts(value: str) -> str:

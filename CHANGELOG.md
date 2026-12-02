@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.1.4 · 2026-12-02
+
+- 新增 AI 引荐配对复核台：`app/ai_review.py` 组装公开上下文、四个受限工具（`match_context` / `pending_consents` / `member_context` / `intro_basis`）、引用解析、判断/解释/备忘录校验与最多 5 步规划收口。
+- 模型端口与 OpenAI 兼容适配器补齐 `plan_trace` / `judge_trace` / `explain_trace` / `generate_memo`；复核草稿复用旧 `records` 表（kind=`intro-review`），不新增数据库迁移。
+- 判断风险下限由领域规则强制：一方拒绝/撤回或配对关闭 ≥ high，有待回应一方 ≥ medium，双方同意可出稿才可 none/low；引用只接受 `summary` / `metric:` / `member:` / `consent:` / `tool:`，解析不到的来源丢弃并标注。
+- 备忘录可编辑、可保存、可导出 Markdown；保存走 `revision` 乐观锁，旧页面提交返回 409，保留本次输入并回填当前 revision。
+- 新增四条复核提示词、复核页模板与样式、`tests/test_ai_review.py`、本地测试桩与证据采集脚本；配对详情页加入「AI 配对复核」入口。
+- 版本号 `0.1.3` → `0.1.4`，CI health/export 断言同步，`uv.lock` 项目版本更新；dev 组补 `playwright`。
+- 已知边界：真实模型 Key 未代验、真实用户试用 0、手机键盘/弱网/Safari/旧安卓未真机实测、Docker 只在 CI。
+
 ## 0.1.3 · 2026-12-01
 
 - 修复 terms/intro 的原始自由文本外发边界：`prepare_terms_input()` / `prepare_intro_input()` 在调用模型前清洗公开文本，显式私有段、手机号、座机、邮箱、证件号、银行卡号、微信号和 QQ 号只留在本机。

@@ -79,25 +79,50 @@ def test_withdraw_consent_revokes_draft_and_contacts():
 
 
 def test_create_member_and_update_conflict():
-    member_id = db.create_member({
-        "name": "顾南", "role": "活动策划", "organization": "南岸",
-        "email": "gunnan@example.com", "phone": "13800001009",
-        "offers_text": "我可以做活动策划。", "needs_text": "想找场地布置。",
-        "offer_tags": "活动策划", "need_tags": "场地布置",
-    })
+    member_id = db.create_member(
+        {
+            "name": "顾南",
+            "role": "活动策划",
+            "organization": "南岸",
+            "email": "gunnan@example.com",
+            "phone": "13800001009",
+            "offers_text": "我可以做活动策划。",
+            "needs_text": "想找场地布置。",
+            "offer_tags": "活动策划",
+            "need_tags": "场地布置",
+        }
+    )
     assert member_id == "M-009"
     terms = db.get_terms(member_id)
     assert terms and terms["revision"] == 1
-    db.update_member(member_id, {
-        "name": "顾南", "role": "活动策划", "organization": "南岸",
-        "email": "gunnan@example.com", "phone": "13800001009",
-        "offers_text": "我可以做活动策划和现场执行。", "needs_text": "想找场地布置。",
-        "offer_tags": "活动策划", "need_tags": "场地布置",
-    }, 1)
+    db.update_member(
+        member_id,
+        {
+            "name": "顾南",
+            "role": "活动策划",
+            "organization": "南岸",
+            "email": "gunnan@example.com",
+            "phone": "13800001009",
+            "offers_text": "我可以做活动策划和现场执行。",
+            "needs_text": "想找场地布置。",
+            "offer_tags": "活动策划",
+            "need_tags": "场地布置",
+        },
+        1,
+    )
     with pytest.raises(RevisionConflict):
-        db.update_member(member_id, {
-            "name": "顾南", "role": "活动策划", "organization": "南岸",
-            "email": "gunnan@example.com", "phone": "13800001009",
-            "offers_text": "旧页面", "needs_text": "想找场地布置。",
-            "offer_tags": "活动策划", "need_tags": "场地布置",
-        }, 1)
+        db.update_member(
+            member_id,
+            {
+                "name": "顾南",
+                "role": "活动策划",
+                "organization": "南岸",
+                "email": "gunnan@example.com",
+                "phone": "13800001009",
+                "offers_text": "旧页面",
+                "needs_text": "想找场地布置。",
+                "offer_tags": "活动策划",
+                "need_tags": "场地布置",
+            },
+            1,
+        )

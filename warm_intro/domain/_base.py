@@ -2,6 +2,7 @@
 
 业务层只依赖本模块，不导入数据库、Web 框架或模型 SDK。
 """
+
 from __future__ import annotations
 
 import csv
@@ -51,14 +52,27 @@ def list_section(heading: str, items: list[str]) -> dict[str, Any]:
     return {"heading": heading, "type": "list", "items": items}
 
 
-def finish(status: str, title: str, summary: str, metrics: list[dict[str, Any]],
-           sections: list[dict[str, Any]], csv_name: str, header: list[str],
-           data: list[list[Any]]) -> dict[str, Any]:
+def finish(
+    status: str,
+    title: str,
+    summary: str,
+    metrics: list[dict[str, Any]],
+    sections: list[dict[str, Any]],
+    csv_name: str,
+    header: list[str],
+    data: list[list[Any]],
+) -> dict[str, Any]:
     """旧版 CSV 工作流的统一返回结构。"""
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(header)
     writer.writerows(data)
-    return {"status": status, "title": title, "summary": summary, "metrics": metrics,
-            "sections": sections, "artifact": {"name": csv_name, "content": out.getvalue()},
-            "raw": {"rows": data}}
+    return {
+        "status": status,
+        "title": title,
+        "summary": summary,
+        "metrics": metrics,
+        "sections": sections,
+        "artifact": {"name": csv_name, "content": out.getvalue()},
+        "raw": {"rows": data},
+    }

@@ -1,4 +1,4 @@
-Warm Intro v0.1.3 导出包
+Warm Intro v0.1.4 导出包
 
 intro-queue.csv：配对、共同议题、双方意愿和当前状态；不含联系方式。
 members.csv：成员名册与意向标签；联系方式仅列掩码。

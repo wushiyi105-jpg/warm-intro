@@ -96,6 +96,7 @@
 
     <aside class="side-card">
       <span class="eyebrow">结果物</span>
+      <p class="fine"><a class="draft-teaser" href="/app/matches/{{ match.id }}/ai-review">→ AI 配对复核（判断 / 解释 / 备忘录）</a></p>
       {% if match.draft %}
         <h3>已有一版有效草稿</h3>
         <a class="draft-teaser" href="/app/drafts/{{ match.draft.id }}"><span class="mono">{{ match.draft.id }} · r{{ match.draft.revision }}</span><b>{{ match.draft.subject }}</b><span>打开可复制草稿 →</span></a>

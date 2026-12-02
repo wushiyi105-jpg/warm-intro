@@ -3,6 +3,7 @@
 Web 和 CLI 只通过这里读取工作台视图和生成产物；所有联系方式可见性都先经过
 `domain.intro` 的双方同意检查，导出层不再自行猜测。
 """
+
 from __future__ import annotations
 
 import csv
@@ -55,10 +56,13 @@ def _consent_status(card_consents: list[dict[str, Any]], member_id: str) -> str:
     return "pending"
 
 
-def match_card(match: dict[str, Any], members: dict[str, dict[str, Any]],
-               terms: dict[str, dict[str, Any]],
-               consents: list[dict[str, Any]],
-               draft: dict[str, Any] | None = None) -> dict[str, Any]:
+def match_card(
+    match: dict[str, Any],
+    members: dict[str, dict[str, Any]],
+    terms: dict[str, dict[str, Any]],
+    consents: list[dict[str, Any]],
+    draft: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     a = members.get(match["member_a_id"], {})
     b = members.get(match["member_b_id"], {})
     ta = terms.get(match["member_a_id"], {})
@@ -123,14 +127,16 @@ def member_cards() -> list[dict[str, Any]]:
     for member in members:
         related = [row for row in matches if member["id"] in (row["member_a_id"], row["member_b_id"])]
         unlocked = any(row["contacts_unlocked"] for row in related)
-        out.append({
-            **member,
-            "terms": terms.get(member["id"], {}),
-            "matches": related,
-            "contact_display": masked_contact(member),
-            "contact_unlocked": unlocked,
-            "match_count": len(related),
-        })
+        out.append(
+            {
+                **member,
+                "terms": terms.get(member["id"], {}),
+                "matches": related,
+                "contact_display": masked_contact(member),
+                "contact_unlocked": unlocked,
+                "match_count": len(related),
+            }
+        )
     return out
 
 
@@ -162,8 +168,13 @@ def draft_detail(draft_id: str) -> dict[str, Any] | None:
     unlocked = bool(match["contacts_unlocked"] and draft["status"] == "active")
     term_map = {match["a"]["id"]: match["ta"], match["b"]["id"]: match["tb"]}
     contacts = contact_block(match, match["a"], match["b"], match["consents"], term_map) if unlocked else ""
-    return {**draft, "match": match, "contacts_unlocked": unlocked,
-            "contacts": contacts, "full_text": draft_markdown(draft["subject"], draft["body"], contacts)}
+    return {
+        **draft,
+        "match": match,
+        "contacts_unlocked": unlocked,
+        "contacts": contacts,
+        "full_text": draft_markdown(draft["subject"], draft["body"], contacts),
+    }
 
 
 def dashboard() -> dict[str, Any]:
@@ -204,11 +215,18 @@ def build_exports() -> dict[str, Any]:
     counts = db.summary_counts()
     queue_rows = []
     for row in matches:
-        queue_rows.append([
-            row["id"], row["a"].get("name", ""), row["b"].get("name", ""),
-            "、".join(row.get("shared_topics", [])), row["a_consent"],
-            row["b_consent"], row["state"], row["action_label"],
-        ])
+        queue_rows.append(
+            [
+                row["id"],
+                row["a"].get("name", ""),
+                row["b"].get("name", ""),
+                "、".join(row.get("shared_topics", [])),
+                row["a_consent"],
+                row["b_consent"],
+                row["state"],
+                row["action_label"],
+            ]
+        )
     queue_csv = _csv_bytes(
         ["match_id", "member_a", "member_b", "shared_topics", "a_consent", "b_consent", "state", "next_action"],
         queue_rows,
@@ -216,11 +234,19 @@ def build_exports() -> dict[str, Any]:
     member_rows = []
     for row in members:
         t = terms.get(row["id"], {})
-        member_rows.append([
-            row["id"], row["name"], row["role"], row["organization"],
-            "、".join(t.get("offer_tags", [])), "、".join(t.get("need_tags", [])),
-            row["status"], row["contact_note"], masked_contact(row),
-        ])
+        member_rows.append(
+            [
+                row["id"],
+                row["name"],
+                row["role"],
+                row["organization"],
+                "、".join(t.get("offer_tags", [])),
+                "、".join(t.get("need_tags", [])),
+                row["status"],
+                row["contact_note"],
+                masked_contact(row),
+            ]
+        )
     members_csv = _csv_bytes(
         ["member_id", "name", "role", "organization", "offers", "needs", "status", "contact_note", "contact_masked"],
         member_rows,
@@ -228,8 +254,9 @@ def build_exports() -> dict[str, Any]:
     consent_rows = []
     for row in matches:
         for consent in row["consents"]:
-            consent_rows.append([row["id"], consent["member_id"], consent["status"],
-                                 consent["note"], consent["updated_at"]])
+            consent_rows.append(
+                [row["id"], consent["member_id"], consent["status"], consent["note"], consent["updated_at"]]
+            )
     consents_csv = _csv_bytes(["match_id", "member_id", "status", "note", "updated_at"], consent_rows)
     draft_rows = []
     draft_files: dict[str, bytes] = {}
@@ -238,8 +265,17 @@ def build_exports() -> dict[str, Any]:
         if view is None:
             continue
         unlocked = bool(view["contacts_unlocked"])
-        draft_rows.append([draft["id"], draft["match_id"], draft["revision"], draft["subject"],
-                           draft["status"], "yes" if unlocked else "no", draft["created_at"]])
+        draft_rows.append(
+            [
+                draft["id"],
+                draft["match_id"],
+                draft["revision"],
+                draft["subject"],
+                draft["status"],
+                "yes" if unlocked else "no",
+                draft["created_at"],
+            ]
+        )
         draft_files[f"drafts/{draft['id']}.md"] = view["full_text"].encode("utf-8")
     drafts_csv = _csv_bytes(
         ["draft_id", "match_id", "revision", "subject", "status", "contact_exposed", "created_at"],
@@ -247,7 +283,7 @@ def build_exports() -> dict[str, Any]:
     )
     check = {
         "product": "Warm Intro",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "snapshot_at": SNAPSHOT_AT,
         "members": len(members),
         "matches": len(matches),
@@ -261,7 +297,7 @@ def build_exports() -> dict[str, Any]:
     }
     check_json = (json.dumps(check, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     readme = (
-        "Warm Intro v0.1.3 导出包\n"
+        "Warm Intro v0.1.4 导出包\n"
         "\n"
         "intro-queue.csv：配对、共同议题、双方意愿和当前状态；不含联系方式。\n"
         "members.csv：成员名册与意向标签；联系方式仅列掩码。\n"
@@ -284,9 +320,12 @@ def build_exports() -> dict[str, Any]:
     sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(files.items()))
     files["SHA256SUMS.txt"] = sums.encode("utf-8")
     pack = _zip_bytes(files)
-    return {"files": files, "pack": pack, "hashes": {
-        name: hashlib.sha256(data).hexdigest() for name, data in files.items()
-    }, "check": check}
+    return {
+        "files": files,
+        "pack": pack,
+        "hashes": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+        "check": check,
+    }
 
 
 def _zip_bytes(files: dict[str, bytes]) -> bytes:

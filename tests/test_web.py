@@ -14,8 +14,12 @@ def test_landing_workbench_and_member_pages(client):
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json() == {
-        "status": "ok", "version": PRODUCT["version"], "members": 8,
-        "matches": 5, "drafts": 1, "contact_unlocked": 1,
+        "status": "ok",
+        "version": PRODUCT["version"],
+        "members": 8,
+        "matches": 5,
+        "drafts": 1,
+        "contact_unlocked": 1,
     }
     assert "先看共同议题" in client.get("/app").text
     assert client.get("/app/members").status_code == 200
@@ -59,20 +63,39 @@ def test_contact_is_masked_until_both_yes(client):
 
 
 def test_member_create_validation_and_success(client):
-    response = client.post("/app/members", data={
-        "name": "顾南", "role": "活动策划", "organization": "南岸",
-        "email": "bad-email", "phone": "", "offers_text": "做活动策划。",
-        "needs_text": "找场地。", "offer_tags": ["活动策划"], "need_tags": ["场地布置"],
-    })
+    response = client.post(
+        "/app/members",
+        data={
+            "name": "顾南",
+            "role": "活动策划",
+            "organization": "南岸",
+            "email": "bad-email",
+            "phone": "",
+            "offers_text": "做活动策划。",
+            "needs_text": "找场地。",
+            "offer_tags": ["活动策划"],
+            "need_tags": ["场地布置"],
+        },
+    )
     assert response.status_code == 400
     assert "邮箱格式不正确" in response.text
-    response = client.post("/app/members", data={
-        "name": "顾南", "role": "活动策划", "organization": "南岸",
-        "email": "gunnan@example.com", "phone": "13800001009",
-        "offers_text": "我可以做活动策划。", "needs_text": "想找场地布置。",
-        "offer_tags": "活动策划", "need_tags": "场地布置",
-        "contact_note": "下午方便", "source_note": "成员自填",
-    }, follow_redirects=False)
+    response = client.post(
+        "/app/members",
+        data={
+            "name": "顾南",
+            "role": "活动策划",
+            "organization": "南岸",
+            "email": "gunnan@example.com",
+            "phone": "13800001009",
+            "offers_text": "我可以做活动策划。",
+            "needs_text": "想找场地布置。",
+            "offer_tags": "活动策划",
+            "need_tags": "场地布置",
+            "contact_note": "下午方便",
+            "source_note": "成员自填",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     location = response.headers["location"]
     assert location.startswith("/app/members/M-")
@@ -82,19 +105,38 @@ def test_member_create_validation_and_success(client):
 def test_review_consent_and_draft_flow(client):
     page = client.get("/app/matches/W-005")
     assert "先复核这一对" in page.text
-    reviewed = client.post("/app/matches/W-005/review", data={
-        "base_revision": "1", "note": "两项服务正好互补",
-    }, follow_redirects=False)
+    reviewed = client.post(
+        "/app/matches/W-005/review",
+        data={
+            "base_revision": "1",
+            "note": "两项服务正好互补",
+        },
+        follow_redirects=False,
+    )
     assert reviewed.status_code == 303
     detail = client.get("/app/matches/W-005")
     assert "双方意愿" in detail.text
-    yes_a = client.post("/app/matches/W-005/consent", data={
-        "base_revision": "2", "member_id": "M-002", "status": "yes", "note": "愿意聊",
-    }, follow_redirects=False)
+    yes_a = client.post(
+        "/app/matches/W-005/consent",
+        data={
+            "base_revision": "2",
+            "member_id": "M-002",
+            "status": "yes",
+            "note": "愿意聊",
+        },
+        follow_redirects=False,
+    )
     assert yes_a.status_code == 303
-    yes_b = client.post("/app/matches/W-005/consent", data={
-        "base_revision": "3", "member_id": "M-003", "status": "yes", "note": "可以约下周",
-    }, follow_redirects=False)
+    yes_b = client.post(
+        "/app/matches/W-005/consent",
+        data={
+            "base_revision": "3",
+            "member_id": "M-003",
+            "status": "yes",
+            "note": "可以约下周",
+        },
+        follow_redirects=False,
+    )
     assert yes_b.status_code == 303
     ready = client.get("/app/matches/W-005")
     assert "双方都同意了" in ready.text
@@ -108,21 +150,38 @@ def test_review_consent_and_draft_flow(client):
 
 
 def test_stale_revision_returns_409(client):
-    first = client.post("/app/matches/W-005/review", data={
-        "base_revision": "1", "note": "第一次",
-    }, follow_redirects=False)
+    first = client.post(
+        "/app/matches/W-005/review",
+        data={
+            "base_revision": "1",
+            "note": "第一次",
+        },
+        follow_redirects=False,
+    )
     assert first.status_code == 303
-    stale = client.post("/app/matches/W-005/review", data={
-        "base_revision": "1", "note": "旧页面",
-    })
+    stale = client.post(
+        "/app/matches/W-005/review",
+        data={
+            "base_revision": "1",
+            "note": "旧页面",
+        },
+    )
     assert stale.status_code == 409
     assert "当前版本为 2" in stale.text
 
 
 def test_decline_and_404(client):
-    assert client.post("/app/matches/W-005/decline", data={
-        "base_revision": "1", "note": "暂时不合适",
-    }, follow_redirects=False).status_code == 303
+    assert (
+        client.post(
+            "/app/matches/W-005/decline",
+            data={
+                "base_revision": "1",
+                "note": "暂时不合适",
+            },
+            follow_redirects=False,
+        ).status_code
+        == 303
+    )
     page = client.get("/app/matches/W-005")
     assert "已拒绝" in page.text
     assert client.get("/app/matches/NOPE").status_code == 404
@@ -130,9 +189,14 @@ def test_decline_and_404(client):
 
 
 def test_withdraw_member_closes_matches(client):
-    response = client.post("/app/members/M-005/withdraw", data={
-        "base_revision": "1", "note": "近期不接新合作",
-    }, follow_redirects=False)
+    response = client.post(
+        "/app/members/M-005/withdraw",
+        data={
+            "base_revision": "1",
+            "note": "近期不接新合作",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     page = client.get("/app/matches/W-003")
     assert "已撤回" in page.text
@@ -160,13 +224,24 @@ class FakeModel:
         assert text.strip()
         self.seen.append((text, task))
         if task == "intro":
-            return {"fields": {"subject": "把品牌故事和产品拍摄接上", "body": "这是一版基于双方原话的引荐草稿。"},
-                    "missing": [], "notes": []}
-        return {"fields": {
-            "name": "顾南", "role": "活动策划", "organization": "南岸",
-            "offers_text": "我可以做活动策划。", "needs_text": "想找场地布置。",
-            "offer_tags": ["活动策划"], "need_tags": ["场地布置"],
-        }, "missing": [], "notes": []}
+            return {
+                "fields": {"subject": "把品牌故事和产品拍摄接上", "body": "这是一版基于双方原话的引荐草稿。"},
+                "missing": [],
+                "notes": [],
+            }
+        return {
+            "fields": {
+                "name": "顾南",
+                "role": "活动策划",
+                "organization": "南岸",
+                "offers_text": "我可以做活动策划。",
+                "needs_text": "想找场地布置。",
+                "offer_tags": ["活动策划"],
+                "need_tags": ["场地布置"],
+            },
+            "missing": [],
+            "notes": [],
+        }
 
     def test_connection(self):
         return None
@@ -259,19 +334,31 @@ def test_assistant_preview_redacts_contacts_and_private_text(tmp_path, monkeypat
     model = FakeModel()
     monkeypatch.setattr(web, "build_model_client", lambda config: model)
     text = "我是顾南，电话 13800001001，邮箱 gu@example.com。\n私有特征：只在周六下午核验。\n想找场地布置。"
-    preview = client.post("/app/assistant/preview", data={
-        "text": text, "task": "terms", "private_text": "内部备注", "contact_text": "微信 abc12345",
-    })
+    preview = client.post(
+        "/app/assistant/preview",
+        data={
+            "text": text,
+            "task": "terms",
+            "private_text": "内部备注",
+            "contact_text": "微信 abc12345",
+        },
+    )
     assert preview.status_code == 200
     assert "13800001001" not in preview.text
     assert "gu@example.com" not in preview.text
     assert "只在周六下午核验" not in preview.text
     assert "[已隐去手机号]" in preview.text
     assert "私有备注" in preview.text
-    response = client.post("/app/assistant", data={
-        "text": text, "task": "terms", "private_text": "内部备注", "contact_text": "微信 abc12345",
-        "confirm": "yes",
-    })
+    response = client.post(
+        "/app/assistant",
+        data={
+            "text": text,
+            "task": "terms",
+            "private_text": "内部备注",
+            "contact_text": "微信 abc12345",
+            "confirm": "yes",
+        },
+    )
     assert response.status_code == 200
     assert model.seen
     sent = model.seen[0][0]
@@ -297,8 +384,9 @@ def test_assistant_requires_confirmation_before_model_call(tmp_path, monkeypatch
 def test_settings_save_persists_after_redirect(tmp_path, monkeypatch, client):
     store = SettingsStore(tmp_path / "settings.json")
     monkeypatch.setattr(web, "settings_store", store)
-    response = client.post("/app/settings", data={"display_name": "引荐台值班", "unit": "城西共创社"},
-                           follow_redirects=False)
+    response = client.post(
+        "/app/settings", data={"display_name": "引荐台值班", "unit": "城西共创社"}, follow_redirects=False
+    )
     assert response.status_code == 303
     assert response.headers["location"] == "/app/settings?saved=1"
     saved = client.get("/app/settings?saved=1")
@@ -319,9 +407,15 @@ def test_settings_save_encrypts_key(tmp_path, monkeypatch, client):
         raise AssertionError("保存配置不应请求模型")
 
     monkeypatch.setattr(web, "build_model_client", should_not_call)
-    response = client.post("/app/settings/ai", data={
-        "base_url": "https://example.com/v1", "model": "fake-model", "api_key": "sk-test-1234",
-    }, follow_redirects=False)
+    response = client.post(
+        "/app/settings/ai",
+        data={
+            "base_url": "https://example.com/v1",
+            "model": "fake-model",
+            "api_key": "sk-test-1234",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     raw = (tmp_path / "settings.json").read_text("utf-8")
     assert "sk-test-1234" not in raw

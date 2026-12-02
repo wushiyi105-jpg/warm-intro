@@ -4,6 +4,7 @@ Revision ID: 0002
 Revises: 0001
 Create Date: 2026-12-01 10:00:00+08:00
 """
+
 from __future__ import annotations
 
 import sqlalchemy as sa

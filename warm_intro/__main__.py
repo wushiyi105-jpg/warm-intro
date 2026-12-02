@@ -1,4 +1,5 @@
 """CLI 入口：python -m warm_intro web / seed / export / doctor / summary / demo。"""
+
 from __future__ import annotations
 
 import json
@@ -57,8 +58,10 @@ def doctor() -> None:
     counts = db.summary_counts()
     typer.echo(f"version={PRODUCT['version']}")
     typer.echo(f"db={db.DB_PATH}")
-    typer.echo(f"status=ok members={counts['members']} matches={counts['matches']} "
-               f"drafts={counts['active_drafts']} unlocked={counts['contact_unlocked']}")
+    typer.echo(
+        f"status=ok members={counts['members']} matches={counts['matches']} "
+        f"drafts={counts['active_drafts']} unlocked={counts['contact_unlocked']}"
+    )
 
 
 @app.command()

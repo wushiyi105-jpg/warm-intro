@@ -1,4 +1,5 @@
 """OpenAI 兼容模型适配器。Key 只在内存中使用，不写日志、不进页面。"""
+
 from __future__ import annotations
 
 import json
@@ -12,6 +13,7 @@ from warm_intro.ports.model_client import ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT = float(os.getenv("WARM_INTRO_AI_TIMEOUT", "20"))
+PROMPTS = ROOT / "prompts"
 
 
 class OpenAICompatibleClient:
@@ -19,13 +21,20 @@ class OpenAICompatibleClient:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
-        self.prompt_path = prompt_path or (ROOT / "prompts" / "warm-intro_extract.md")
+        self.prompt_path = prompt_path or (PROMPTS / "warm-intro_extract.md")
 
     def _prompt(self) -> str:
         try:
             return self.prompt_path.read_text(encoding="utf-8")
         except OSError as exc:
             raise ModelError("prompt_missing", "字段提示词文件缺失：prompts/warm-intro_extract.md") from exc
+
+    def _read_prompt(self, name: str) -> str:
+        path = PROMPTS / name
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ModelError("prompt_missing", f"提示词文件缺失：prompts/{name}") from exc
 
     def _request(self, messages: list[dict[str, str]]) -> dict[str, Any]:
         try:
@@ -58,11 +67,33 @@ class OpenAICompatibleClient:
             raise ModelError("empty", "模型没有返回字段内容")
         return {"content": content}
 
+    def _request_json(self, prompt_name: str, user: str, schema: str) -> dict[str, Any]:
+        result = self._request(
+            [
+                {"role": "system", "content": self._read_prompt(prompt_name)},
+                {"role": "user", "content": user},
+            ]
+        )
+        content = result["content"].strip()
+        if content.startswith("```"):
+            content = content.strip("`")
+            if content.startswith("json"):
+                content = content[4:].lstrip()
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise ModelError("json", f"模型返回不是合法 JSON；{schema}") from exc
+        if not isinstance(parsed, dict):
+            raise ModelError("schema", f"模型返回缺少对象；{schema}")
+        return parsed
+
     def propose_fields(self, text: str, task: str = "terms") -> dict[str, Any]:
-        result = self._request([
-            {"role": "system", "content": self._prompt()},
-            {"role": "user", "content": f"TASK={task}\n\n{text}"},
-        ])
+        result = self._request(
+            [
+                {"role": "system", "content": self._prompt()},
+                {"role": "user", "content": f"TASK={task}\n\n{text}"},
+            ]
+        )
         content = result["content"].strip()
         if content.startswith("```"):
             content = content.strip("`")
@@ -75,6 +106,42 @@ class OpenAICompatibleClient:
         if not isinstance(parsed, dict) or not isinstance(parsed.get("fields", {}), dict):
             raise ModelError("schema", "模型返回缺少 fields 对象")
         return parsed
+
+    def plan_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        user = f"CONTEXT={json.dumps(context, ensure_ascii=False)}\nTRACE={json.dumps(history, ensure_ascii=False)}"
+        return self._request_json("warm-intro_plan.md", user, '需要 {"action", "tool", "reason"}')
+
+    def judge_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        user = f"CONTEXT={json.dumps(context, ensure_ascii=False)}\nTRACE={json.dumps(history, ensure_ascii=False)}"
+        return self._request_json("warm-intro_judge.md", user, '需要 {"level", "type", "reason", "sources", "open"}')
+
+    def explain_trace(
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
+    ) -> dict[str, Any]:
+        user = (
+            f"CONTEXT={json.dumps(context, ensure_ascii=False)}\n"
+            f"TRACE={json.dumps(history, ensure_ascii=False)}\n"
+            f"JUDGMENT={json.dumps(judgment, ensure_ascii=False)}"
+        )
+        return self._request_json("warm-intro_explain.md", user, '需要 {"title", "points", "plain", "sources"}')
+
+    def generate_memo(
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
+        explanation: dict[str, Any],
+    ) -> dict[str, Any]:
+        user = (
+            f"CONTEXT={json.dumps(context, ensure_ascii=False)}\n"
+            f"TRACE={json.dumps(history, ensure_ascii=False)}\n"
+            f"JUDGMENT={json.dumps(judgment, ensure_ascii=False)}\n"
+            f"EXPLANATION={json.dumps(explanation, ensure_ascii=False)}"
+        )
+        return self._request_json("warm-intro_generate.md", user, '需要 {"sections", "draft"}')
 
     def test_connection(self) -> None:
         self._request([{"role": "user", "content": "只回复 ok"}])

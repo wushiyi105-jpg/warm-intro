@@ -1,0 +1,148 @@
+"""AI 引荐配对复核：上下文隔离、风险下限、工具轨迹与 Web 存取/冲突/导出。"""
+
+import json
+
+from fastapi.testclient import TestClient
+
+from warm_intro.app import service
+from warm_intro.app.ai_review import build_context, run_review
+from warm_intro.iface import web
+from warm_intro.iface.settings_store import SettingsStore
+
+
+class FakeReviewModel:
+    """按上下文驱动规划；不触网，返回符合约定的判断/解释/备忘录。"""
+
+    def plan_trace(self, context: dict, history: list[dict]) -> dict:
+        tools = [step["tool"] for step in history]
+        if "pending_consents" not in tools and context["counts"]["pending"]:
+            return {"action": "pending_consents", "args": {}, "reason": "有待回应一方"}
+        if "member_context" not in tools and context["members"]:
+            first = context["members"][0]
+            return {
+                "action": "member_context",
+                "args": {"member_id": first["member_id"]},
+                "reason": "核对一方公开意向",
+            }
+        if "intro_basis" not in tools:
+            return {"action": "intro_basis", "args": {}, "reason": "核对引荐依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+    def judge_trace(self, context: dict, history: list[dict]) -> dict:
+        counts = context["counts"]
+        severity = "high" if counts["closed"] else "medium" if counts["pending"] else "none"
+        categories: list[str] = []
+        if counts["pending"]:
+            categories.append("意愿待回应")
+        if counts["closed"]:
+            categories.append("拒绝或撤回")
+        return {
+            "severity": severity,
+            "categories": categories,
+            "rationale": f"{counts['yes']} 方同意，{counts['pending']} 方待回应，{counts['closed']} 方拒绝或撤回。",
+            "citations": [
+                {"source": "summary", "label": "配对摘要", "value": context["match"]["state_label"]},
+                {"source": "metric:待回应", "label": "待回应", "value": str(counts["pending"])},
+            ],
+            "uncertainties": [],
+        }
+
+    def explain_trace(self, context: dict, history: list[dict], judgment: dict) -> dict:
+        return {
+            "summary": "按公开意向与意愿记录复核本次配对。",
+            "points": ["领域层已统计同意、待回应和拒绝/撤回情况。"],
+            "citations": [{"source": "summary", "label": "配对摘要", "value": context["match"]["state_label"]}],
+            "uncertainty": "",
+        }
+
+    def generate_memo(self, context: dict, history: list[dict], judgment: dict, explanation: dict) -> dict:
+        return {
+            "title": f"引荐处置备忘录 · {context['match']['id']}",
+            "body": "当前配对状态见双方意向。\n引荐前先取得双方明确意愿。",
+            "citations": [],
+        }
+
+
+def test_context_excludes_contact_fields():
+    context = build_context(service.get_match_card("W-003"))
+    serialized = json.dumps(context, ensure_ascii=False)
+    assert "chenhe@example.com" not in serialized
+    assert "xuzhi@example.com" not in serialized
+    assert "13800001003" not in serialized
+    assert "13800001004" not in serialized
+    assert context["counts"]["pending"] == 1
+    assert context["counts"]["closed"] == 0
+    for member in context["members"]:
+        assert "email" not in member
+        assert "phone" not in member
+
+
+def test_pending_branch_floor_medium_and_trace_reads_tools():
+    result = run_review(service.get_match_card("W-003"), FakeReviewModel(), "fake-model")
+    assert result["judgment"]["severity"] == "medium"
+    tools = [step["tool"] for step in result["tool_trace"]]
+    assert tools[0] == "match_context"
+    assert "pending_consents" in tools
+    assert "member_context" in tools
+    assert "intro_basis" in tools
+    assert result["stop_reason"] == "finished"
+    assert "复核边界" in result["memo"]["body"]
+
+
+def test_closed_branch_floor_high():
+    result = run_review(service.get_match_card("W-001"), FakeReviewModel(), "fake-model")
+    assert result["judgment"]["severity"] == "high"
+    assert result["counts"]["closed"] == 1
+
+
+def test_clean_branch_stays_none():
+    result = run_review(service.get_match_card("W-002"), FakeReviewModel(), "fake-model")
+    assert result["judgment"]["severity"] == "none"
+    assert result["counts"]["pending"] == 0
+    assert result["counts"]["closed"] == 0
+    assert result["judgment"]["citations"]
+
+
+def _client(tmp_path, monkeypatch):
+    store = SettingsStore(tmp_path / "settings.json")
+    store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
+    monkeypatch.setattr(web, "settings_store", store)
+    monkeypatch.setattr(web, "build_model_client", lambda config: FakeReviewModel())
+    return TestClient(web.app, follow_redirects=False)
+
+
+def test_web_review_flow_save_conflict_recover_and_export(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+
+    consent = client.get("/app/matches/W-003/ai-review")
+    assert consent.status_code == 200
+    assert "开始 AI 复核" in consent.text
+
+    launched = client.post("/app/matches/W-003/ai-review", data={"confirm": "yes"})
+    assert launched.status_code == 303, launched.text
+    review_id = launched.headers["location"].rsplit("/", 1)[-1]
+
+    page = client.get(f"/app/reviews/{review_id}")
+    assert page.status_code == 200
+    assert "引荐处置备忘录" in page.text
+    assert "待回应" in page.text
+
+    saved = client.post(f"/app/reviews/{review_id}/memo", data={"revision": "1", "memo_body": "已核对的备忘录正文。"})
+    assert saved.status_code == 200, saved.text
+    assert "备忘录已保存" in saved.text
+
+    stale = client.post(f"/app/reviews/{review_id}/memo", data={"revision": "1", "memo_body": "保留输入的冲突正文。"})
+    assert stale.status_code == 409
+    assert "保留输入的冲突正文。" in stale.text
+    assert "第 2 版" in stale.text
+
+    recovered = client.post(
+        f"/app/reviews/{review_id}/memo", data={"revision": "2", "memo_body": "恢复后重新保存的正文。"}
+    )
+    assert recovered.status_code == 200
+
+    markdown = client.get(f"/app/reviews/{review_id}.md")
+    assert markdown.status_code == 200
+    assert "引荐处置备忘录" in markdown.text
+    assert "恢复后重新保存的正文。" in markdown.text
+    assert "W-003" in markdown.text

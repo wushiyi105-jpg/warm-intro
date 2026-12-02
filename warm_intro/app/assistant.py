@@ -8,6 +8,7 @@
 证件号和银行卡号不会出现在 `propose_fields()` 的 user content 里。Web 层另外提供
 发送预览，让用户确认实际要发出的公开文本。
 """
+
 from __future__ import annotations
 
 import json
@@ -25,9 +26,7 @@ _ID_RE = re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")
 _BANK_RE = re.compile(r"(?<!\d)\d{16,19}(?!\d)")
 _MOBILE_RE = re.compile(r"(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d(?:[-\s]?\d{4}){2}(?!\d)")
 _LANDLINE_RE = re.compile(r"(?<!\d)0\d{2,3}[-\s]?\d{7,8}(?!\d)")
-_LABELED_CONTACT_RE = re.compile(
-    r"(?i)(?:联系方式|手机号?|电话|邮箱|微信|wechat|vx|qq)\s*[:：]\s*[^\s，。；;]+"
-)
+_LABELED_CONTACT_RE = re.compile(r"(?i)(?:联系方式|手机号?|电话|邮箱|微信|wechat|vx|qq)\s*[:：]\s*[^\s，。；;]+")
 _WECHAT_RE = re.compile(r"(?i)(?:微信|wechat|vx)\s*(?:号)?\s*[:：]?\s*[A-Za-z][-_A-Za-z0-9]{5,19}")
 _QQ_RE = re.compile(r"(?i)(?:qq|扣扣)\s*(?:号)?\s*[:：]?\s*\d{5,12}")
 _PRIVATE_LINE_RE = re.compile(
@@ -157,12 +156,12 @@ def _missing_text(item: Any) -> str:
 
 
 def _proposal(name: str, label: str, value: Any, model_label: str) -> dict[str, Any]:
-    return {"field": name, "label": label, "value": value,
-            "status": "待确认", "source": model_label or "模型输出"}
+    return {"field": name, "label": label, "value": value, "status": "待确认", "source": model_label or "模型输出"}
 
 
-def generate_terms_draft(text: str, client: ModelClient, model_label: str = "",
-                         private_text: str = "", contact_text: str = "") -> dict[str, Any]:
+def generate_terms_draft(
+    text: str, client: ModelClient, model_label: str = "", private_text: str = "", contact_text: str = ""
+) -> dict[str, Any]:
     prepared = prepare_terms_input(text, private_text, contact_text)
     payload = client.propose_fields(prepared["public_text"], task="terms")
     extraction = Extraction.model_validate(payload)
@@ -223,8 +222,9 @@ def generate_terms_draft(text: str, client: ModelClient, model_label: str = "",
     }
 
 
-def generate_intro_draft(context: dict[str, Any], client: ModelClient, model_label: str = "",
-                         supplement: str = "") -> dict[str, Any]:
+def generate_intro_draft(
+    context: dict[str, Any], client: ModelClient, model_label: str = "", supplement: str = ""
+) -> dict[str, Any]:
     """只发公开议题、公开原话和清洗后的公开补充；联系方式字段不在 context 里。"""
     prepared = prepare_intro_input(context, supplement)
     sent_text = json.dumps(prepared["context"], ensure_ascii=False, indent=2)
@@ -270,8 +270,9 @@ def generate_intro_draft(context: dict[str, Any], client: ModelClient, model_lab
     }
 
 
-def generate_draft(text: str, client: ModelClient, product_fields: list[dict[str, Any]] | None = None,
-                   model_label: str = "") -> dict[str, Any]:
+def generate_draft(
+    text: str, client: ModelClient, product_fields: list[dict[str, Any]] | None = None, model_label: str = ""
+) -> dict[str, Any]:
     """兼容旧调用名；新版按任务走 generate_terms_draft。"""
     return generate_terms_draft(text, client, model_label)
 

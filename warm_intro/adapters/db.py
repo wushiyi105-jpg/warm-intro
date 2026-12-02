@@ -4,6 +4,7 @@
 `introduction_requests`、`matches`、`consents`、`consent_events`、`intro_drafts`、
 `activity_log` 与 `assistant_drafts`；旧记录仍可打开。
 """
+
 from __future__ import annotations
 
 import os
@@ -203,52 +204,235 @@ def reset_database() -> None:
 
 
 def _clear_business(db: Session) -> None:
-    for model in (ConsentEvent, Consent, IntroDraft, Match, IntroductionRequest,
-                  MemberTerms, Member, ActivityLog, AssistantDraft):
+    for model in (
+        ConsentEvent,
+        Consent,
+        IntroDraft,
+        Match,
+        IntroductionRequest,
+        MemberTerms,
+        Member,
+        ActivityLog,
+        AssistantDraft,
+    ):
         db.query(model).delete()
     db.flush()
 
 
 def _seed_rows(db: Session) -> None:
     members = [
-        ("M-001", "林岚", "品牌设计师", "岚野设计", "linlan@example.com", "13800001001", "工作日 10:00 后方便联系", "active", "2026-11-18T09:20:00+08:00"),
-        ("M-002", "周沐", "活动空间主理人", "桥下空间", "zhoumu@example.com", "13800001002", "先加微信，场地看档期", "active", "2026-11-18T10:05:00+08:00"),
-        ("M-003", "陈禾", "产品摄影师", "禾光影像", "chenhe@example.com", "13800001003", "拍摄档期通常提前一周约", "active", "2026-11-18T10:40:00+08:00"),
-        ("M-004", "许知", "品牌文案", "自由撰稿", "xuzhi@example.com", "13800001004", "白天写稿，晚上回消息", "active", "2026-11-18T11:15:00+08:00"),
-        ("M-005", "唐宁", "插画师", "宁画工作室", "tangning@example.com", "13800001005", "插画和视觉设计都可聊", "active", "2026-11-19T09:10:00+08:00"),
-        ("M-006", "顾言", "印刷顾问", "纸间印务", "guyan@example.com", "13800001006", "印刷打样可先寄小样", "active", "2026-11-19T09:45:00+08:00"),
-        ("M-007", "苏禾", "社群运营", "城南共创社", "suhe@example.com", "13800001007", "周三下午在共创社", "active", "2026-11-19T10:30:00+08:00"),
-        ("M-008", "方至", "本地化翻译", "言语之间", "fangzhi@example.com", "13800001008", "中英互译，可远程", "active", "2026-11-19T11:00:00+08:00"),
+        (
+            "M-001",
+            "林岚",
+            "品牌设计师",
+            "岚野设计",
+            "linlan@example.com",
+            "13800001001",
+            "工作日 10:00 后方便联系",
+            "active",
+            "2026-11-18T09:20:00+08:00",
+        ),
+        (
+            "M-002",
+            "周沐",
+            "活动空间主理人",
+            "桥下空间",
+            "zhoumu@example.com",
+            "13800001002",
+            "先加微信，场地看档期",
+            "active",
+            "2026-11-18T10:05:00+08:00",
+        ),
+        (
+            "M-003",
+            "陈禾",
+            "产品摄影师",
+            "禾光影像",
+            "chenhe@example.com",
+            "13800001003",
+            "拍摄档期通常提前一周约",
+            "active",
+            "2026-11-18T10:40:00+08:00",
+        ),
+        (
+            "M-004",
+            "许知",
+            "品牌文案",
+            "自由撰稿",
+            "xuzhi@example.com",
+            "13800001004",
+            "白天写稿，晚上回消息",
+            "active",
+            "2026-11-18T11:15:00+08:00",
+        ),
+        (
+            "M-005",
+            "唐宁",
+            "插画师",
+            "宁画工作室",
+            "tangning@example.com",
+            "13800001005",
+            "插画和视觉设计都可聊",
+            "active",
+            "2026-11-19T09:10:00+08:00",
+        ),
+        (
+            "M-006",
+            "顾言",
+            "印刷顾问",
+            "纸间印务",
+            "guyan@example.com",
+            "13800001006",
+            "印刷打样可先寄小样",
+            "active",
+            "2026-11-19T09:45:00+08:00",
+        ),
+        (
+            "M-007",
+            "苏禾",
+            "社群运营",
+            "城南共创社",
+            "suhe@example.com",
+            "13800001007",
+            "周三下午在共创社",
+            "active",
+            "2026-11-19T10:30:00+08:00",
+        ),
+        (
+            "M-008",
+            "方至",
+            "本地化翻译",
+            "言语之间",
+            "fangzhi@example.com",
+            "13800001008",
+            "中英互译，可远程",
+            "active",
+            "2026-11-19T11:00:00+08:00",
+        ),
     ]
     for row in members:
         member_id, name, role, org, email, phone, note, status, created = row
-        db.add(Member(id=member_id, name=name, role=role, organization=org, email=email,
-                      phone=phone, contact_note=note, status=status,
-                      created_at=created, updated_at=created))
+        db.add(
+            Member(
+                id=member_id,
+                name=name,
+                role=role,
+                organization=org,
+                email=email,
+                phone=phone,
+                contact_note=note,
+                status=status,
+                created_at=created,
+                updated_at=created,
+            )
+        )
 
     terms_rows: list[tuple[str, str, str, str, list[str], list[str], str, str, str]] = [
-        ("T-001", "M-001", "我可以做品牌设计，也接包装视觉。", "想找活动场地，也需要产品摄影。",
-         ["品牌设计", "包装视觉"], ["活动场地", "产品摄影"], "成员自填 · 2026-11-18", "active", "2026-11-18T09:20:00+08:00"),
-        ("T-002", "M-002", "桥下空间可承接活动场地，也提供场地布置。", "正在找品牌设计，最好懂活动策划。",
-         ["活动场地", "场地布置"], ["品牌设计", "活动策划"], "成员自填 · 2026-11-18", "active", "2026-11-18T10:05:00+08:00"),
-        ("T-003", "M-003", "我拍产品摄影，也接活动跟拍。", "想找品牌文案，活动场地也可以。",
-         ["产品摄影", "活动跟拍"], ["品牌文案", "活动场地"], "成员自填 · 2026-11-18", "active", "2026-11-18T10:40:00+08:00"),
-        ("T-004", "M-004", "我写品牌文案和品牌故事。", "在找产品摄影，最好能活动跟拍。",
-         ["品牌文案", "品牌故事"], ["产品摄影", "活动跟拍"], "成员自填 · 2026-11-18", "active", "2026-11-18T11:15:00+08:00"),
-        ("T-005", "M-005", "我画插画，也做视觉设计。", "想找印刷和展陈合作。",
-         ["插画", "视觉设计"], ["印刷", "展陈"], "成员自填 · 2026-11-19", "active", "2026-11-19T09:10:00+08:00"),
-        ("T-006", "M-006", "我们做印刷，也接展陈。", "在找插画，包装视觉也可以。",
-         ["印刷", "展陈"], ["插画", "包装视觉"], "成员自填 · 2026-11-19", "active", "2026-11-19T09:45:00+08:00"),
-        ("T-007", "M-007", "我负责社群运营，也能做活动策划。", "想找活动跟拍和场地布置。",
-         ["社群运营", "活动策划"], ["活动跟拍", "场地布置"], "成员自填 · 2026-11-19", "active", "2026-11-19T10:30:00+08:00"),
-        ("T-008", "M-008", "我做翻译和本地化。", "想找品牌设计，也想认识社群运营。",
-         ["翻译", "本地化"], ["品牌设计", "社群运营"], "成员自填 · 2026-11-19", "active", "2026-11-19T11:00:00+08:00"),
+        (
+            "T-001",
+            "M-001",
+            "我可以做品牌设计，也接包装视觉。",
+            "想找活动场地，也需要产品摄影。",
+            ["品牌设计", "包装视觉"],
+            ["活动场地", "产品摄影"],
+            "成员自填 · 2026-11-18",
+            "active",
+            "2026-11-18T09:20:00+08:00",
+        ),
+        (
+            "T-002",
+            "M-002",
+            "桥下空间可承接活动场地，也提供场地布置。",
+            "正在找品牌设计，最好懂活动策划。",
+            ["活动场地", "场地布置"],
+            ["品牌设计", "活动策划"],
+            "成员自填 · 2026-11-18",
+            "active",
+            "2026-11-18T10:05:00+08:00",
+        ),
+        (
+            "T-003",
+            "M-003",
+            "我拍产品摄影，也接活动跟拍。",
+            "想找品牌文案，活动场地也可以。",
+            ["产品摄影", "活动跟拍"],
+            ["品牌文案", "活动场地"],
+            "成员自填 · 2026-11-18",
+            "active",
+            "2026-11-18T10:40:00+08:00",
+        ),
+        (
+            "T-004",
+            "M-004",
+            "我写品牌文案和品牌故事。",
+            "在找产品摄影，最好能活动跟拍。",
+            ["品牌文案", "品牌故事"],
+            ["产品摄影", "活动跟拍"],
+            "成员自填 · 2026-11-18",
+            "active",
+            "2026-11-18T11:15:00+08:00",
+        ),
+        (
+            "T-005",
+            "M-005",
+            "我画插画，也做视觉设计。",
+            "想找印刷和展陈合作。",
+            ["插画", "视觉设计"],
+            ["印刷", "展陈"],
+            "成员自填 · 2026-11-19",
+            "active",
+            "2026-11-19T09:10:00+08:00",
+        ),
+        (
+            "T-006",
+            "M-006",
+            "我们做印刷，也接展陈。",
+            "在找插画，包装视觉也可以。",
+            ["印刷", "展陈"],
+            ["插画", "包装视觉"],
+            "成员自填 · 2026-11-19",
+            "active",
+            "2026-11-19T09:45:00+08:00",
+        ),
+        (
+            "T-007",
+            "M-007",
+            "我负责社群运营，也能做活动策划。",
+            "想找活动跟拍和场地布置。",
+            ["社群运营", "活动策划"],
+            ["活动跟拍", "场地布置"],
+            "成员自填 · 2026-11-19",
+            "active",
+            "2026-11-19T10:30:00+08:00",
+        ),
+        (
+            "T-008",
+            "M-008",
+            "我做翻译和本地化。",
+            "想找品牌设计，也想认识社群运营。",
+            ["翻译", "本地化"],
+            ["品牌设计", "社群运营"],
+            "成员自填 · 2026-11-19",
+            "active",
+            "2026-11-19T11:00:00+08:00",
+        ),
     ]
     for term_row in terms_rows:
         tid, mid, offers, needs, otags, ntags, source, status, updated = term_row
-        db.add(MemberTerms(id=tid, member_id=mid, revision=1, offers_text=offers, needs_text=needs,
-                           offer_tags=otags, need_tags=ntags, source_note=source,
-                           status=status, updated_at=updated))
+        db.add(
+            MemberTerms(
+                id=tid,
+                member_id=mid,
+                revision=1,
+                offers_text=offers,
+                needs_text=needs,
+                offer_tags=otags,
+                need_tags=ntags,
+                source_note=source,
+                status=status,
+                updated_at=updated,
+            )
+        )
 
     requests = [
         ("R-001", "M-001", "想找能承接秋冬发布会的场地，最好能一起做现场布置。", "open", "2026-11-28T17:40:00+08:00"),
@@ -259,35 +443,98 @@ def _seed_rows(db: Session) -> None:
     for rid, mid, summary, status, created in requests:
         db.add(IntroductionRequest(id=rid, member_id=mid, summary=summary, status=status, created_at=created))
 
-    member_map = {row[0]: {"id": row[0], "name": row[1], "role": row[2], "organization": row[3],
-                           "email": row[4], "phone": row[5], "contact_note": row[6],
-                           "status": row[7]} for row in members}
-    terms_map = {row[1]: {"member_id": row[1], "offers_text": row[2], "needs_text": row[3],
-                          "offer_tags": row[4], "need_tags": row[5], "status": row[7],
-                          "revision": 1} for row in terms_rows}
+    member_map = {
+        row[0]: {
+            "id": row[0],
+            "name": row[1],
+            "role": row[2],
+            "organization": row[3],
+            "email": row[4],
+            "phone": row[5],
+            "contact_note": row[6],
+            "status": row[7],
+        }
+        for row in members
+    }
+    terms_map = {
+        row[1]: {
+            "member_id": row[1],
+            "offers_text": row[2],
+            "needs_text": row[3],
+            "offer_tags": row[4],
+            "need_tags": row[5],
+            "status": row[7],
+            "revision": 1,
+        }
+        for row in terms_rows
+    }
 
-    def add_match(mid: str, request_id: str | None, a_id: str, b_id: str, status: str,
-                  note: str, created: str, reviewed: str = "") -> None:
+    def add_match(
+        mid: str, request_id: str | None, a_id: str, b_id: str, status: str, note: str, created: str, reviewed: str = ""
+    ) -> None:
         a, b = member_map[a_id], member_map[b_id]
         ta, tb = terms_map[a_id], terms_map[b_id]
         reasons = shared_rationale(a, ta, b, tb)
         if not reasons:
             raise RuntimeError(f"seed match {mid} has no shared topic")
-        db.add(Match(id=mid, request_id=request_id, member_a_id=a_id, member_b_id=b_id,
-                     shared_topics=shared_topics(reasons), rationale=reasons, status=status,
-                     review_note=note, revision=1, created_at=created, updated_at=reviewed or created,
-                     reviewed_at=reviewed))
+        db.add(
+            Match(
+                id=mid,
+                request_id=request_id,
+                member_a_id=a_id,
+                member_b_id=b_id,
+                shared_topics=shared_topics(reasons),
+                rationale=reasons,
+                status=status,
+                review_note=note,
+                revision=1,
+                created_at=created,
+                updated_at=reviewed or created,
+                reviewed_at=reviewed,
+            )
+        )
 
-    add_match("W-001", "R-001", "M-001", "M-002", "reviewed",
-              "M2 下半年档期已满，先不引荐；保留这次核对。", "2026-11-28T17:45:00+08:00", "2026-11-29T15:10:00+08:00")
-    add_match("W-002", "R-002", "M-003", "M-004", "reviewed",
-              "双方需求互补，进入意愿征询。", "2026-11-28T18:10:00+08:00", "2026-11-29T10:05:00+08:00")
-    add_match("W-003", "R-003", "M-005", "M-006", "reviewed",
-              "插画与印刷、展陈三项互补，先问双方意愿。", "2026-11-29T09:25:00+08:00", "2026-11-29T15:50:00+08:00")
-    add_match("W-004", "R-004", "M-007", "M-008", "withdrawn",
-              "M8 在生成草稿前撤回，联系方式保持不可见。", "2026-11-29T09:55:00+08:00", "2026-11-29T16:20:00+08:00")
-    add_match("W-005", None, "M-002", "M-003", "proposed",
-              "", "2026-11-29T17:00:00+08:00")
+    add_match(
+        "W-001",
+        "R-001",
+        "M-001",
+        "M-002",
+        "reviewed",
+        "M2 下半年档期已满，先不引荐；保留这次核对。",
+        "2026-11-28T17:45:00+08:00",
+        "2026-11-29T15:10:00+08:00",
+    )
+    add_match(
+        "W-002",
+        "R-002",
+        "M-003",
+        "M-004",
+        "reviewed",
+        "双方需求互补，进入意愿征询。",
+        "2026-11-28T18:10:00+08:00",
+        "2026-11-29T10:05:00+08:00",
+    )
+    add_match(
+        "W-003",
+        "R-003",
+        "M-005",
+        "M-006",
+        "reviewed",
+        "插画与印刷、展陈三项互补，先问双方意愿。",
+        "2026-11-29T09:25:00+08:00",
+        "2026-11-29T15:50:00+08:00",
+    )
+    add_match(
+        "W-004",
+        "R-004",
+        "M-007",
+        "M-008",
+        "withdrawn",
+        "M8 在生成草稿前撤回，联系方式保持不可见。",
+        "2026-11-29T09:55:00+08:00",
+        "2026-11-29T16:20:00+08:00",
+    )
+    add_match("W-005", None, "M-002", "M-003", "proposed", "", "2026-11-29T17:00:00+08:00")
 
     consent_rows = [
         ("C-001", "W-001", "M-001", "yes", "愿意先聊 20 分钟", "2026-11-29T15:12:00+08:00"),
@@ -302,40 +549,83 @@ def _seed_rows(db: Session) -> None:
         ("C-010", "W-005", "M-003", "pending", "", "2026-11-29T17:00:00+08:00"),
     ]
     for cid, wid, mid, status, note, updated in consent_rows:
-        db.add(Consent(id=cid, match_id=wid, member_id=mid, status=status, note=note,
-                       revision=1, updated_at=updated))
+        db.add(Consent(id=cid, match_id=wid, member_id=mid, status=status, note=note, revision=1, updated_at=updated))
         db.add(ConsentEvent(match_id=wid, member_id=mid, status=status, note=note, created_at=updated))
 
     w2 = {
-        "id": "W-002", "status": "reviewed", "member_a_id": "M-003", "member_b_id": "M-004",
+        "id": "W-002",
+        "status": "reviewed",
+        "member_a_id": "M-003",
+        "member_b_id": "M-004",
     }
     w2_consents = [
         {"member_id": "M-003", "status": "yes"},
         {"member_id": "M-004", "status": "yes"},
     ]
-    body = build_draft_body(w2, member_map["M-003"], member_map["M-004"],
-                            terms_map["M-003"], terms_map["M-004"], w2_consents)
-    db.add(IntroDraft(id="D-001", match_id="W-002", revision=1,
-                      subject=subject_for(member_map["M-003"], member_map["M-004"],
-                                          shared_topics(shared_rationale(
-                                              member_map["M-003"], terms_map["M-003"],
-                                              member_map["M-004"], terms_map["M-004"]))),
-                      body=body, status="active", created_at="2026-11-29T10:30:00+08:00",
-                      updated_at="2026-11-29T10:30:00+08:00"))
+    body = build_draft_body(
+        w2, member_map["M-003"], member_map["M-004"], terms_map["M-003"], terms_map["M-004"], w2_consents
+    )
+    db.add(
+        IntroDraft(
+            id="D-001",
+            match_id="W-002",
+            revision=1,
+            subject=subject_for(
+                member_map["M-003"],
+                member_map["M-004"],
+                shared_topics(
+                    shared_rationale(member_map["M-003"], terms_map["M-003"], member_map["M-004"], terms_map["M-004"])
+                ),
+            ),
+            body=body,
+            status="active",
+            created_at="2026-11-29T10:30:00+08:00",
+            updated_at="2026-11-29T10:30:00+08:00",
+        )
+    )
 
     events = [
         ("match", "W-001", "reviewed", "M1/M2 配对被复核；M2 表示档期已满", "本机管理员", "2026-11-29T15:10:00+08:00"),
         ("match", "W-001", "declined", "M2 拒绝，联系方式保持不可见", "本机管理员", "2026-11-29T15:20:00+08:00"),
         ("match", "W-002", "reviewed", "M3/M4 配对被复核，进入意愿征询", "本机管理员", "2026-11-29T10:05:00+08:00"),
         ("consent", "W-002", "yes", "M3、M4 均同意，可生成草稿", "本机管理员", "2026-11-29T10:20:00+08:00"),
-        ("draft", "D-001", "created", "生成 W-002 引荐稿，联系方式按双方授权显示", "本机管理员", "2026-11-29T10:30:00+08:00"),
-        ("match", "W-003", "candidate", "M5/M6 存在插画、印刷、展陈三项互补", "本机管理员", "2026-11-29T09:25:00+08:00"),
+        (
+            "draft",
+            "D-001",
+            "created",
+            "生成 W-002 引荐稿，联系方式按双方授权显示",
+            "本机管理员",
+            "2026-11-29T10:30:00+08:00",
+        ),
+        (
+            "match",
+            "W-003",
+            "candidate",
+            "M5/M6 存在插画、印刷、展陈三项互补",
+            "本机管理员",
+            "2026-11-29T09:25:00+08:00",
+        ),
         ("match", "W-004", "withdrawn", "M8 在草稿生成前撤回，配对关闭", "本机管理员", "2026-11-29T16:25:00+08:00"),
-        ("match", "W-005", "candidate", "M2/M3 存在活动场地一项互补，待复核", "本机管理员", "2026-11-29T17:00:00+08:00"),
+        (
+            "match",
+            "W-005",
+            "candidate",
+            "M2/M3 存在活动场地一项互补，待复核",
+            "本机管理员",
+            "2026-11-29T17:00:00+08:00",
+        ),
     ]
     for entity_type, entity_id, event, detail, actor, created in events:
-        db.add(ActivityLog(entity_type=entity_type, entity_id=entity_id, event=event,
-                           detail=detail, actor=actor, created_at=created))
+        db.add(
+            ActivityLog(
+                entity_type=entity_type,
+                entity_id=entity_id,
+                event=event,
+                detail=detail,
+                actor=actor,
+                created_at=created,
+            )
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -343,48 +633,100 @@ def _seed_rows(db: Session) -> None:
 
 
 def _member_dict(row: Member) -> dict[str, Any]:
-    return {"id": row.id, "name": row.name, "role": row.role, "organization": row.organization,
-            "email": row.email, "phone": row.phone, "contact_note": row.contact_note,
-            "status": row.status, "created_at": row.created_at, "updated_at": row.updated_at}
+    return {
+        "id": row.id,
+        "name": row.name,
+        "role": row.role,
+        "organization": row.organization,
+        "email": row.email,
+        "phone": row.phone,
+        "contact_note": row.contact_note,
+        "status": row.status,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
 
 
 def _terms_dict(row: MemberTerms) -> dict[str, Any]:
-    return {"id": row.id, "member_id": row.member_id, "revision": row.revision,
-            "offers_text": row.offers_text, "needs_text": row.needs_text,
-            "offer_tags": list(row.offer_tags or []), "need_tags": list(row.need_tags or []),
-            "source_note": row.source_note, "status": row.status, "updated_at": row.updated_at}
+    return {
+        "id": row.id,
+        "member_id": row.member_id,
+        "revision": row.revision,
+        "offers_text": row.offers_text,
+        "needs_text": row.needs_text,
+        "offer_tags": list(row.offer_tags or []),
+        "need_tags": list(row.need_tags or []),
+        "source_note": row.source_note,
+        "status": row.status,
+        "updated_at": row.updated_at,
+    }
 
 
 def _request_dict(row: IntroductionRequest) -> dict[str, Any]:
-    return {"id": row.id, "member_id": row.member_id, "summary": row.summary,
-            "status": row.status, "created_at": row.created_at}
+    return {
+        "id": row.id,
+        "member_id": row.member_id,
+        "summary": row.summary,
+        "status": row.status,
+        "created_at": row.created_at,
+    }
 
 
 def _match_dict(row: Match) -> dict[str, Any]:
-    return {"id": row.id, "request_id": row.request_id, "member_a_id": row.member_a_id,
-            "member_b_id": row.member_b_id, "shared_topics": list(row.shared_topics or []),
-            "rationale": list(row.rationale or []), "status": row.status,
-            "review_note": row.review_note, "revision": row.revision,
-            "created_at": row.created_at, "updated_at": row.updated_at,
-            "reviewed_at": row.reviewed_at}
+    return {
+        "id": row.id,
+        "request_id": row.request_id,
+        "member_a_id": row.member_a_id,
+        "member_b_id": row.member_b_id,
+        "shared_topics": list(row.shared_topics or []),
+        "rationale": list(row.rationale or []),
+        "status": row.status,
+        "review_note": row.review_note,
+        "revision": row.revision,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+        "reviewed_at": row.reviewed_at,
+    }
 
 
 def _consent_dict(row: Consent) -> dict[str, Any]:
-    return {"id": row.id, "match_id": row.match_id, "member_id": row.member_id,
-            "status": row.status, "note": row.note, "revision": row.revision,
-            "updated_at": row.updated_at}
+    return {
+        "id": row.id,
+        "match_id": row.match_id,
+        "member_id": row.member_id,
+        "status": row.status,
+        "note": row.note,
+        "revision": row.revision,
+        "updated_at": row.updated_at,
+    }
 
 
 def _draft_dict(row: IntroDraft) -> dict[str, Any]:
-    return {"id": row.id, "match_id": row.match_id, "revision": row.revision,
-            "subject": row.subject, "body": row.body, "status": row.status,
-            "created_at": row.created_at, "updated_at": row.updated_at}
+    return {
+        "id": row.id,
+        "match_id": row.match_id,
+        "revision": row.revision,
+        "subject": row.subject,
+        "body": row.body,
+        "status": row.status,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
 
 
 def _assistant_dict(row: AssistantDraft) -> dict[str, Any]:
-    return {"id": row.id, "task": row.task, "target_id": row.target_id, "text": row.text,
-            "fields": row.fields, "proposal": row.proposal, "model_label": row.model_label,
-            "status": row.status, "created_at": row.created_at, "applied_at": row.applied_at}
+    return {
+        "id": row.id,
+        "task": row.task,
+        "target_id": row.target_id,
+        "text": row.text,
+        "fields": row.fields,
+        "proposal": row.proposal,
+        "model_label": row.model_label,
+        "status": row.status,
+        "created_at": row.created_at,
+        "applied_at": row.applied_at,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -421,7 +763,9 @@ def get_terms(member_id: str) -> dict[str, Any] | None:
 
 def list_requests(limit: int = 100) -> list[dict[str, Any]]:
     with SessionLocal() as db:
-        rows = db.scalars(select(IntroductionRequest).order_by(IntroductionRequest.created_at.desc()).limit(limit)).all()
+        rows = db.scalars(
+            select(IntroductionRequest).order_by(IntroductionRequest.created_at.desc()).limit(limit)
+        ).all()
         return [_request_dict(row) for row in rows]
 
 
@@ -457,10 +801,20 @@ def list_consents_all() -> list[dict[str, Any]]:
 
 def list_consent_events(match_id: str) -> list[dict[str, Any]]:
     with SessionLocal() as db:
-        rows = db.scalars(select(ConsentEvent).where(ConsentEvent.match_id == match_id)
-                          .order_by(ConsentEvent.id.desc())).all()
-        return [{"id": row.id, "match_id": row.match_id, "member_id": row.member_id,
-                 "status": row.status, "note": row.note, "created_at": row.created_at} for row in rows]
+        rows = db.scalars(
+            select(ConsentEvent).where(ConsentEvent.match_id == match_id).order_by(ConsentEvent.id.desc())
+        ).all()
+        return [
+            {
+                "id": row.id,
+                "match_id": row.match_id,
+                "member_id": row.member_id,
+                "status": row.status,
+                "note": row.note,
+                "created_at": row.created_at,
+            }
+            for row in rows
+        ]
 
 
 def list_drafts(match_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
@@ -479,9 +833,11 @@ def get_draft(draft_id: str) -> dict[str, Any] | None:
 
 def active_draft_for(match_id: str) -> dict[str, Any] | None:
     with SessionLocal() as db:
-        row = db.scalar(select(IntroDraft).where(IntroDraft.match_id == match_id,
-                                                 IntroDraft.status == "active")
-                        .order_by(IntroDraft.revision.desc()))
+        row = db.scalar(
+            select(IntroDraft)
+            .where(IntroDraft.match_id == match_id, IntroDraft.status == "active")
+            .order_by(IntroDraft.revision.desc())
+        )
         return _draft_dict(row) if row else None
 
 
@@ -494,15 +850,26 @@ def get_assistant_draft(draft_id: str) -> dict[str, Any] | None:
 def list_activity(limit: int = 30) -> list[dict[str, Any]]:
     with SessionLocal() as db:
         rows = db.scalars(select(ActivityLog).order_by(ActivityLog.id.desc()).limit(limit)).all()
-        return [{"id": row.id, "entity_type": row.entity_type, "entity_id": row.entity_id,
-                 "event": row.event, "detail": row.detail, "actor": row.actor,
-                 "created_at": row.created_at} for row in rows]
+        return [
+            {
+                "id": row.id,
+                "entity_type": row.entity_type,
+                "entity_id": row.entity_id,
+                "event": row.event,
+                "detail": row.detail,
+                "actor": row.actor,
+                "created_at": row.created_at,
+            }
+            for row in rows
+        ]
 
 
-def _log(db: Session, entity_type: str, entity_id: str, event: str, detail: str,
-         actor: str = "本机管理员") -> None:
-    db.add(ActivityLog(entity_type=entity_type, entity_id=entity_id, event=event,
-                       detail=detail, actor=actor, created_at=now_iso()))
+def _log(db: Session, entity_type: str, entity_id: str, event: str, detail: str, actor: str = "本机管理员") -> None:
+    db.add(
+        ActivityLog(
+            entity_type=entity_type, entity_id=entity_id, event=event, detail=detail, actor=actor, created_at=now_iso()
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -516,7 +883,7 @@ def _next_id(db: Session, model: type[Any], prefix: str, width: int = 3) -> str:
     for value in rows:
         if isinstance(value, str) and value.startswith(prefix):
             try:
-                nums.append(int(value[len(prefix):]))
+                nums.append(int(value[len(prefix) :]))
             except ValueError:
                 continue
     return f"{prefix}{max(nums, default=0) + 1:0{width}d}"
@@ -527,15 +894,34 @@ def create_member(values: dict[str, Any]) -> str:
     with SessionLocal.begin() as db:
         member_id = _next_id(db, Member, "M-")
         now = now_iso()
-        db.add(Member(id=member_id, name=clean["name"], role=clean["role"],
-                      organization=clean["organization"], email=clean["email"],
-                      phone=clean["phone"], contact_note=clean["contact_note"],
-                      status="active", created_at=now, updated_at=now))
-        db.add(MemberTerms(id=_next_id(db, MemberTerms, "T-"), member_id=member_id,
-                           revision=1, offers_text=clean["offers_text"],
-                           needs_text=clean["needs_text"], offer_tags=clean["offer_tags"],
-                           need_tags=clean["need_tags"], source_note=clean["source_note"],
-                           status="active", updated_at=now))
+        db.add(
+            Member(
+                id=member_id,
+                name=clean["name"],
+                role=clean["role"],
+                organization=clean["organization"],
+                email=clean["email"],
+                phone=clean["phone"],
+                contact_note=clean["contact_note"],
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        db.add(
+            MemberTerms(
+                id=_next_id(db, MemberTerms, "T-"),
+                member_id=member_id,
+                revision=1,
+                offers_text=clean["offers_text"],
+                needs_text=clean["needs_text"],
+                offer_tags=clean["offer_tags"],
+                need_tags=clean["need_tags"],
+                source_note=clean["source_note"],
+                status="active",
+                updated_at=now,
+            )
+        )
         _log(db, "member", member_id, "created", f"登记成员 {clean['name']}，联系方式默认隐藏")
     return member_id
 
@@ -582,8 +968,9 @@ def withdraw_member(member_id: str, note: str = "", base_revision: int = 0) -> N
         terms.status = "withdrawn"
         terms.revision += 1
         terms.updated_at = now
-        matches = db.scalars(select(Match).where(
-            (Match.member_a_id == member_id) | (Match.member_b_id == member_id))).all()
+        matches = db.scalars(
+            select(Match).where((Match.member_a_id == member_id) | (Match.member_b_id == member_id))
+        ).all()
         for match in matches:
             if match.status in ("declined", "withdrawn", "closed"):
                 continue
@@ -598,10 +985,18 @@ def withdraw_member(member_id: str, note: str = "", base_revision: int = 0) -> N
                     consent.note = (note or "成员撤回意向").strip()[:240]
                     consent.revision += 1
                     consent.updated_at = now
-                    db.add(ConsentEvent(match_id=match.id, member_id=member_id, status="withdrawn",
-                                        note=consent.note, created_at=now))
-            drafts = db.scalars(select(IntroDraft).where(IntroDraft.match_id == match.id,
-                                                          IntroDraft.status == "active")).all()
+                    db.add(
+                        ConsentEvent(
+                            match_id=match.id,
+                            member_id=member_id,
+                            status="withdrawn",
+                            note=consent.note,
+                            created_at=now,
+                        )
+                    )
+            drafts = db.scalars(
+                select(IntroDraft).where(IntroDraft.match_id == match.id, IntroDraft.status == "active")
+            ).all()
             for draft in drafts:
                 draft.status = "revoked"
                 draft.updated_at = now
@@ -610,10 +1005,12 @@ def withdraw_member(member_id: str, note: str = "", base_revision: int = 0) -> N
 
 
 def _existing_match(db: Session, a_id: str, b_id: str) -> Match | None:
-    return db.scalar(select(Match).where(
-        ((Match.member_a_id == a_id) & (Match.member_b_id == b_id))
-        | ((Match.member_a_id == b_id) & (Match.member_b_id == a_id))
-    ))
+    return db.scalar(
+        select(Match).where(
+            ((Match.member_a_id == a_id) & (Match.member_b_id == b_id))
+            | ((Match.member_a_id == b_id) & (Match.member_b_id == a_id))
+        )
+    )
 
 
 def _rationale_for(db: Session, a_id: str, b_id: str) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, str]]]:
@@ -625,8 +1022,11 @@ def _rationale_for(db: Session, a_id: str, b_id: str) -> tuple[dict[str, Any], d
         raise NotFound("成员或意向不存在")
     if a.status != "active" or b.status != "active" or ta.status != "active" or tb.status != "active":
         raise DomainError("双方意向必须都在有效状态")
-    return _member_dict(a), _member_dict(b), shared_rationale(_member_dict(a), _terms_dict(ta),
-                                                              _member_dict(b), _terms_dict(tb))
+    return (
+        _member_dict(a),
+        _member_dict(b),
+        shared_rationale(_member_dict(a), _terms_dict(ta), _member_dict(b), _terms_dict(tb)),
+    )
 
 
 def create_match(a_id: str, b_id: str, request_id: str | None = None) -> str:
@@ -640,12 +1040,25 @@ def create_match(a_id: str, b_id: str, request_id: str | None = None) -> str:
             raise DomainError("双方没有可核对的共同议题")
         match_id = _next_id(db, Match, "W-")
         now = now_iso()
-        db.add(Match(id=match_id, request_id=request_id or None, member_a_id=a_id,
-                     member_b_id=b_id, shared_topics=shared_topics(reasons),
-                     rationale=reasons, status="proposed", review_note="", revision=1,
-                     created_at=now, updated_at=now, reviewed_at=""))
-        _log(db, "match", match_id, "candidate",
-             f"{a['name']}/{b['name']} 生成候选：{'、'.join(shared_topics(reasons))}")
+        db.add(
+            Match(
+                id=match_id,
+                request_id=request_id or None,
+                member_a_id=a_id,
+                member_b_id=b_id,
+                shared_topics=shared_topics(reasons),
+                rationale=reasons,
+                status="proposed",
+                review_note="",
+                revision=1,
+                created_at=now,
+                updated_at=now,
+                reviewed_at="",
+            )
+        )
+        _log(
+            db, "match", match_id, "candidate", f"{a['name']}/{b['name']} 生成候选：{'、'.join(shared_topics(reasons))}"
+        )
     return match_id
 
 
@@ -654,7 +1067,7 @@ def scan_candidates() -> int:
     created = 0
     with SessionLocal() as db:
         members = db.scalars(select(Member).where(Member.status == "active")).all()
-        pairs = [(a.id, b.id) for i, a in enumerate(members) for b in members[i + 1:]]
+        pairs = [(a.id, b.id) for i, a in enumerate(members) for b in members[i + 1 :]]
         for a_id, b_id in pairs:
             if _existing_match(db, a_id, b_id):
                 continue
@@ -666,10 +1079,22 @@ def scan_candidates() -> int:
                 continue
             match_id = _next_id(db, Match, "W-")
             now = now_iso()
-            db.add(Match(id=match_id, request_id=None, member_a_id=a_id, member_b_id=b_id,
-                         shared_topics=shared_topics(reasons), rationale=reasons,
-                         status="proposed", review_note="", revision=1, created_at=now,
-                         updated_at=now, reviewed_at=""))
+            db.add(
+                Match(
+                    id=match_id,
+                    request_id=None,
+                    member_a_id=a_id,
+                    member_b_id=b_id,
+                    shared_topics=shared_topics(reasons),
+                    rationale=reasons,
+                    status="proposed",
+                    review_note="",
+                    revision=1,
+                    created_at=now,
+                    updated_at=now,
+                    reviewed_at="",
+                )
+            )
             _log(db, "match", match_id, "candidate", "扫描意向时生成候选")
             created += 1
         db.commit()
@@ -722,12 +1147,17 @@ def record_consent(match_id: str, member_id: str, status: str, note: str, base_r
             raise DomainError("该成员不属于这次配对")
         if match.status in ("declined", "withdrawn", "closed"):
             raise DomainError("这次配对已经关闭，不能再改意愿")
-        consent = db.scalar(select(Consent).where(Consent.match_id == match_id,
-                                                  Consent.member_id == member_id))
+        consent = db.scalar(select(Consent).where(Consent.match_id == match_id, Consent.member_id == member_id))
         if consent is None:
-            consent = Consent(id=f"C-{uuid4().hex[:8].upper()}", match_id=match_id,
-                              member_id=member_id, status="pending", note="",
-                              revision=1, updated_at=now_iso())
+            consent = Consent(
+                id=f"C-{uuid4().hex[:8].upper()}",
+                match_id=match_id,
+                member_id=member_id,
+                status="pending",
+                note="",
+                revision=1,
+                updated_at=now_iso(),
+            )
             db.add(consent)
         if consent.status == "withdrawn" and status != "withdrawn":
             raise DomainError("该成员已撤回，不能由后台改回；请让成员重新提交意向")
@@ -735,14 +1165,18 @@ def record_consent(match_id: str, member_id: str, status: str, note: str, base_r
         consent.note = note.strip()[:240]
         consent.revision += 1
         consent.updated_at = now_iso()
-        db.add(ConsentEvent(match_id=match_id, member_id=member_id, status=status,
-                            note=consent.note, created_at=consent.updated_at))
+        db.add(
+            ConsentEvent(
+                match_id=match_id, member_id=member_id, status=status, note=consent.note, created_at=consent.updated_at
+            )
+        )
         consents = db.scalars(select(Consent).where(Consent.match_id == match_id)).all()
         statuses = {row.member_id: row.status for row in consents}
         if "withdrawn" in statuses.values():
             match.status = "withdrawn"
-            for draft in db.scalars(select(IntroDraft).where(IntroDraft.match_id == match_id,
-                                                              IntroDraft.status == "active")).all():
+            for draft in db.scalars(
+                select(IntroDraft).where(IntroDraft.match_id == match_id, IntroDraft.status == "active")
+            ).all():
                 draft.status = "revoked"
                 draft.updated_at = consent.updated_at
         elif "no" in statuses.values():
@@ -756,15 +1190,13 @@ def record_consent(match_id: str, member_id: str, status: str, note: str, base_r
         _log(db, "consent", match_id, status, f"{member_id} 记录为 {status}；配对被重新计算")
 
 
-def create_draft(match_id: str, body_override: str = "", subject_override: str = "",
-                 model_label: str = "") -> str:
+def create_draft(match_id: str, body_override: str = "", subject_override: str = "", model_label: str = "") -> str:
     with SessionLocal.begin() as db:
         match_row = db.get(Match, match_id)
         if match_row is None:
             raise NotFound("配对不存在")
         match = _match_dict(match_row)
-        consents = [_consent_dict(row) for row in db.scalars(
-            select(Consent).where(Consent.match_id == match_id)).all()]
+        consents = [_consent_dict(row) for row in db.scalars(select(Consent).where(Consent.match_id == match_id)).all()]
         terms = {row.member_id: _terms_dict(row) for row in db.scalars(select(MemberTerms)).all()}
         if not can_generate_draft(match, consents, terms):
             raise DomainError("双方尚未同时同意，不能生成含联系方式的引荐稿")
@@ -775,28 +1207,45 @@ def create_draft(match_id: str, body_override: str = "", subject_override: str =
         if a is None or b is None or ta is None or tb is None:
             raise NotFound("成员资料不完整，不能生成草稿")
         reasons = list(match_row.rationale or [])
-        body = body_override.strip()[:7000] if body_override.strip() else build_draft_body(
-            match, _member_dict(a), _member_dict(b), _terms_dict(ta), _terms_dict(tb), consents, reasons)
+        body = (
+            body_override.strip()[:7000]
+            if body_override.strip()
+            else build_draft_body(
+                match, _member_dict(a), _member_dict(b), _terms_dict(ta), _terms_dict(tb), consents, reasons
+            )
+        )
         body = body.strip() + "\n"
-        subject = subject_override.strip()[:180] if subject_override.strip() else subject_for(
-            _member_dict(a), _member_dict(b), list(match_row.shared_topics or []))
-        for old in db.scalars(select(IntroDraft).where(IntroDraft.match_id == match_id,
-                                                        IntroDraft.status == "active")).all():
+        subject = (
+            subject_override.strip()[:180]
+            if subject_override.strip()
+            else subject_for(_member_dict(a), _member_dict(b), list(match_row.shared_topics or []))
+        )
+        for old in db.scalars(
+            select(IntroDraft).where(IntroDraft.match_id == match_id, IntroDraft.status == "active")
+        ).all():
             old.status = "superseded"
             old.updated_at = now_iso()
         existing = db.scalars(select(IntroDraft).where(IntroDraft.match_id == match_id)).all()
         revision = max((row.revision for row in existing), default=0) + 1
         draft_id = _next_id(db, IntroDraft, "D-")
         now = now_iso()
-        db.add(IntroDraft(id=draft_id, match_id=match_id, revision=revision,
-                          subject=subject, body=body, status="active",
-                          created_at=now, updated_at=now))
+        db.add(
+            IntroDraft(
+                id=draft_id,
+                match_id=match_id,
+                revision=revision,
+                subject=subject,
+                body=body,
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
         if match_row.status not in ("ready", "drafted"):
             match_row.status = "ready"
             match_row.revision += 1
             match_row.updated_at = now
-        _log(db, "draft", draft_id, "created",
-             f"为 {match_id} 生成引荐稿 r{revision}；联系方式仅按双方授权显示")
+        _log(db, "draft", draft_id, "created", f"为 {match_id} 生成引荐稿 r{revision}；联系方式仅按双方授权显示")
         if model_label:
             _log(db, "draft", draft_id, "model_draft", f"措辞来源：{model_label}")
     return draft_id
@@ -814,13 +1263,24 @@ def revoke_draft(draft_id: str, reason: str = "") -> None:
         _log(db, "draft", draft_id, "revoked", reason or "手动撤回草稿；联系方式立即关闭")
 
 
-def save_assistant_draft(task: str, target_id: str, text: str, fields: dict[str, Any],
-                         proposal: dict[str, Any], model_label: str) -> str:
+def save_assistant_draft(
+    task: str, target_id: str, text: str, fields: dict[str, Any], proposal: dict[str, Any], model_label: str
+) -> str:
     draft_id = f"A-{uuid4().hex[:8].upper()}"
     with SessionLocal.begin() as db:
-        db.add(AssistantDraft(id=draft_id, task=task, target_id=target_id, text=text,
-                              fields=fields, proposal=proposal, model_label=model_label,
-                              status="draft", created_at=now_iso()))
+        db.add(
+            AssistantDraft(
+                id=draft_id,
+                task=task,
+                target_id=target_id,
+                text=text,
+                fields=fields,
+                proposal=proposal,
+                model_label=model_label,
+                status="draft",
+                created_at=now_iso(),
+            )
+        )
     return draft_id
 
 
@@ -841,12 +1301,15 @@ def summary_counts() -> dict[str, int]:
         consents = db.scalars(select(Consent)).all()
         drafts = db.scalars(select(IntroDraft)).all()
         terms = {row.member_id: _terms_dict(row) for row in db.scalars(select(MemberTerms)).all()}
-        state_counts = {"proposed": 0, "reviewed": 0, "ready": 0, "drafted": 0,
-                        "declined": 0, "withdrawn": 0}
+        state_counts = {"proposed": 0, "reviewed": 0, "ready": 0, "drafted": 0, "declined": 0, "withdrawn": 0}
         for row in matches:
             match = _match_dict(row)
-            state = match_state(match, [_consent_dict(c) for c in consents if c.match_id == row.id], terms,
-                                next((_draft_dict(d) for d in drafts if d.match_id == row.id and d.status == "active"), None))
+            state = match_state(
+                match,
+                [_consent_dict(c) for c in consents if c.match_id == row.id],
+                terms,
+                next((_draft_dict(d) for d in drafts if d.match_id == row.id and d.status == "active"), None),
+            )
             state_counts[state] = state_counts.get(state, 0) + 1
         active_drafts = sum(1 for d in drafts if d.status == "active")
         unlocked = 0
@@ -854,24 +1317,48 @@ def summary_counts() -> dict[str, int]:
             match = _match_dict(row)
             if can_generate_draft(match, [_consent_dict(c) for c in consents if c.match_id == row.id], terms):
                 unlocked += 1
-        return {"members": members, "active_members": active_members, "matches": len(matches),
-                "proposed": state_counts["proposed"], "reviewed": state_counts["reviewed"],
-                "ready": state_counts["ready"], "drafted": state_counts["drafted"],
-                "pending": state_counts["proposed"] + state_counts["reviewed"],
-                "declined": state_counts["declined"], "withdrawn": state_counts["withdrawn"],
-                "active_drafts": active_drafts, "contact_unlocked": unlocked}
+        return {
+            "members": members,
+            "active_members": active_members,
+            "matches": len(matches),
+            "proposed": state_counts["proposed"],
+            "reviewed": state_counts["reviewed"],
+            "ready": state_counts["ready"],
+            "drafted": state_counts["drafted"],
+            "pending": state_counts["proposed"] + state_counts["reviewed"],
+            "declined": state_counts["declined"],
+            "withdrawn": state_counts["withdrawn"],
+            "active_drafts": active_drafts,
+            "contact_unlocked": unlocked,
+        }
 
 
 # ---------------------------------------------------------------------------
 # 旧版 records 存储
 
 
+class ReviewConflict(RevisionConflict):
+    """复核备忘录已被其他会话保存；带上当前版本回填。"""
+
+    def __init__(self, current: int) -> None:
+        super().__init__(f"复核备忘录已被修改，当前版本为 {current}")
+        self.current = current
+
+
 class SqlStore:
-    def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any],
-             record_id: str) -> str:
+    def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         with SessionLocal.begin() as db:
-            db.add(Record(id=record_id, kind=kind, status=status, fields=fields, result=result,
-                          created_at=now_iso(), updated_at=now_iso()))
+            db.add(
+                Record(
+                    id=record_id,
+                    kind=kind,
+                    status=status,
+                    fields=fields,
+                    result=result,
+                    created_at=now_iso(),
+                    updated_at=now_iso(),
+                )
+            )
         return record_id
 
     def get(self, record_id: str) -> dict[str, Any] | None:
@@ -879,16 +1366,74 @@ class SqlStore:
             row = db.get(Record, record_id)
             if row is None:
                 return None
-            return {"id": row.id, "kind": row.kind, "status": row.status, "fields": row.fields,
-                    "result": row.result, "created_at": row.created_at}
+            return {
+                "id": row.id,
+                "kind": row.kind,
+                "status": row.status,
+                "fields": row.fields,
+                "result": row.result,
+                "created_at": row.created_at,
+            }
 
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
         with SessionLocal() as db:
-            rows = db.scalars(select(Record).where(Record.kind == kind)
-                              .order_by(Record.created_at.desc()).limit(limit)).all()
-            return [{"id": row.id, "status": row.status,
-                     "summary": row.result.get("summary", ""),
-                     "created_at": row.created_at} for row in rows]
+            rows = db.scalars(
+                select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(limit)
+            ).all()
+            return [
+                {
+                    "id": row.id,
+                    "status": row.status,
+                    "summary": row.result.get("summary", ""),
+                    "created_at": row.created_at,
+                }
+                for row in rows
+            ]
+
+    def save_review(self, result: dict[str, Any]) -> str:
+        review_id = result.get("review_id") or f"RV-{uuid4().hex[:8].upper()}"
+        result["review_id"] = review_id
+        result["revision"] = 1
+        fields = {"source_match_id": result.get("source_match_id", "")}
+        with SessionLocal.begin() as db:
+            db.add(Record(id=review_id, kind="intro-review", status="ok", fields=fields, result=result))
+        return review_id
+
+    def get_review(self, review_id: str) -> dict[str, Any] | None:
+        with SessionLocal() as db:
+            row = db.get(Record, review_id)
+            if row is None or row.kind != "intro-review":
+                return None
+            result = dict(row.result or {})
+            result["revision"] = int(result.get("revision", 1))
+            return {
+                "id": row.id,
+                "fields": row.fields,
+                "result": result,
+                "revision": result["revision"],
+                "created_at": row.created_at,
+            }
+
+    def update_review(self, review_id: str, expected_revision: int, memo_body: str, edited_at: str) -> dict[str, Any]:
+        with SessionLocal.begin() as db:
+            row = db.get(Record, review_id)
+            if row is None or row.kind != "intro-review":
+                raise NotFound("复核记录不存在")
+            result = dict(row.result or {})
+            current = int(result.get("revision", 1))
+            if int(expected_revision) != current:
+                raise ReviewConflict(current)
+            memo = dict(result.get("memo") or {})
+            memo["body"] = memo_body
+            memo["edited_at"] = edited_at
+            result["memo"] = memo
+            result["revision"] = current + 1
+            row.result = result
+            row.updated_at = now_iso()
+        fresh = self.get_review(review_id)
+        if fresh is None:
+            raise NotFound("复核记录不存在")
+        return fresh
 
 
 store = SqlStore()
