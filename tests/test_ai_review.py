@@ -167,3 +167,58 @@ def test_same_planner_changes_action_when_observation_changes():
     assert pending_tools[:2] == ["match_context", "pending_consents"]
     assert clean_tools[:2] == ["match_context", "finish"]
     assert pending_tools != clean_tools
+
+
+class FeedbackModel(FakeReviewModel):
+    """同一配对里按上一步工具的真实返回或错误改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "match_context":
+            return {"action": "pending_consents", "args": {}, "reason": "先读待回应意愿"}
+        if last["tool"] == "pending_consents":
+            if last.get("error"):
+                return {"action": "intro_basis", "args": {}, "reason": "意愿清单读取失败，改看引荐依据"}
+            pending = last.get("result", {}).get("pending") or []
+            if pending:
+                return {
+                    "action": "member_context",
+                    "args": {"member_id": pending[0]["member_id"]},
+                    "reason": "读到未回应成员，核对第一位",
+                }
+            return {"action": "intro_basis", "args": {}, "reason": "工具返回无待回应，改看引荐依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import warm_intro.app.ai_review as review_mod
+
+    card = service.get_match_card("W-003")
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "pending_consents":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("意愿清单暂时不可读")
+            if mode["value"] == "clean":
+                return {"pending": [], "count": 0, "summary": "双方都已给出意愿。"}
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(card, model, "fake-model")
+    assert dirty["tool_trace"][1]["tool"] == "pending_consents"
+    assert dirty["tool_trace"][2]["tool"] == "member_context"
+    assert dirty["tool_trace"][2]["args"]["member_id"] == dirty["tool_trace"][1]["result"]["pending"][0]["member_id"]
+
+    mode["value"] = "clean"
+    clean = run_review(card, model, "fake-model")
+    assert clean["tool_trace"][1]["result"]["count"] == 0
+    assert clean["tool_trace"][2]["tool"] == "intro_basis"
+
+    mode["value"] = "error"
+    failed = run_review(card, model, "fake-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "intro_basis"
