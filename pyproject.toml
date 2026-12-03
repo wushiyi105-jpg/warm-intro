@@ -1,6 +1,6 @@
 [project]
 name = "warm-intro"
-version = "0.1.10"
+version = "0.1.11"
 description = "引荐台：成员意向、共同议题、双方同意后生成可复制引荐稿。"
 readme = "README.md"
 requires-python = ">=3.10"
