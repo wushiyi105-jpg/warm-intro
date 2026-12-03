@@ -6,6 +6,11 @@ from warm_intro.iface.settings_store import SettingsStore
 from warm_intro.ports.model_client import ModelError
 
 
+def _fp() -> str:
+    from warm_intro.iface import web
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 def test_landing_workbench_and_member_pages(client):
     home = client.get("/")
     assert home.status_code == 200
@@ -274,7 +279,7 @@ def test_ai_failure_keeps_text(tmp_path, monkeypatch, client):
     preview = client.post("/app/assistant/preview", data={"text": text, "task": "terms"})
     assert preview.status_code == 200
     assert "发送预览" in preview.text
-    response = client.post("/app/assistant", data={"text": text, "task": "terms", "confirm": "yes"})
+    response = client.post("/app/assistant", data={"text": text, "task": "terms", "confirm": "yes", "config_fingerprint": _fp()})
     assert response.status_code == 200
     assert text in response.text
     assert "模型请求超过 20 秒" in response.text
@@ -290,7 +295,7 @@ def test_ai_terms_preview_and_apply(tmp_path, monkeypatch, client):
     assert preview.status_code == 200
     assert "发送预览" in preview.text
     assert "TASK=terms" in preview.text
-    response = client.post("/app/assistant", data={"text": "顾南的原文", "task": "terms", "confirm": "yes"})
+    response = client.post("/app/assistant", data={"text": "顾南的原文", "task": "terms", "confirm": "yes", "config_fingerprint": _fp()})
     assert response.status_code == 200
     assert "待确认" in response.text
     assert "带着草稿去登记成员" in response.text
@@ -314,7 +319,7 @@ def test_ai_intro_preview_and_apply(tmp_path, monkeypatch, client):
     assert preview.status_code == 200
     assert "发送预览" in preview.text
     assert "TASK=intro" in preview.text
-    response = client.post("/app/assistant", data={"task": "intro", "match_id": "W-002", "confirm": "yes"})
+    response = client.post("/app/assistant", data={"task": "intro", "match_id": "W-002", "confirm": "yes", "config_fingerprint": _fp()})
     assert response.status_code == 200
     assert "确认措辞" in response.text
     assert model.seen and model.seen[0][1] == "intro"
@@ -356,7 +361,7 @@ def test_assistant_preview_redacts_contacts_and_private_text(tmp_path, monkeypat
             "task": "terms",
             "private_text": "内部备注",
             "contact_text": "微信 abc12345",
-            "confirm": "yes",
+            "confirm": "yes", "config_fingerprint": _fp(),
         },
     )
     assert response.status_code == 200

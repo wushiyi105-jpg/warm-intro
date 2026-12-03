@@ -43,7 +43,7 @@
       <input type="hidden" name="text" value="{{ preview.public_text }}">
       <input type="hidden" name="member_id" value="{{ member_id }}">
       <input type="hidden" name="match_id" value="{{ match_id }}">
-      <label class="checkline"><input type="checkbox" name="confirm" value="yes" required><span>我确认以上公开文本可以发送给模型；私有备注和联系方式不发送。</span></label>
+      <label class="checkline"><input type="hidden" name="config_fingerprint" value="{{ config_fingerprint() }}"><input type="checkbox" name="confirm" value="yes" required><span>我确认以上公开文本可以发送给模型；私有备注和联系方式不发送。</span></label>
       <div class="form-actions"><button class="btn" type="submit">确认发送并让模型提字段</button><button class="btn ghost" type="button" onclick="history.back()">返回修改</button></div>
     </form>
   </section>

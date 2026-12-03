@@ -14,6 +14,11 @@ from warm_intro.iface import web
 from warm_intro.iface.settings_store import SettingsStore
 from warm_intro.ports.model_client import ModelError
 
+
+def _fp() -> str:
+    from warm_intro.iface import web
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
 CONFIG = {"base_url": "https://api.example.com/v1", "model": "fake-model", "api_key": "sk-test"}
 MATCH = "W-003"
 
@@ -89,8 +94,7 @@ def test_failure_resumes_without_replaying_finished_tool(monkeypatch):
     assert state["status"] == "paused"
     assert executed == ["match_context"]
 
-    state["status"] = "running"
-    state["last_error"] = ""
+    state = review_task.resume_task(state)
     state = _drive(state, match, model)
     assert state["status"] == "done"
     assert executed.count("match_context") == 1
@@ -180,7 +184,7 @@ def test_web_resume_finishes_and_saves_review(tmp_path, monkeypatch):
     assert "本次请求目的地" in consent.text
     assert "api.example.com" in consent.text
 
-    started = client.post(f"/app/matches/{MATCH}/ai-review", data={"confirm": "yes"})
+    started = client.post(f"/app/matches/{MATCH}/ai-review", data={"confirm": "yes", "config_fingerprint": _fp()})
     assert started.status_code == 303
     location = started.headers["location"]
     assert "/app/review-tasks/" in location
@@ -199,7 +203,7 @@ def test_web_resume_finishes_and_saves_review(tmp_path, monkeypatch):
 def test_web_cancel_advance_reconfirm_and_missing(tmp_path, monkeypatch):
     holder = {"model": FailAlways()}
     client = _web_client(tmp_path, monkeypatch, holder)
-    started = client.post(f"/app/matches/{MATCH}/ai-review", data={"confirm": "yes"})
+    started = client.post(f"/app/matches/{MATCH}/ai-review", data={"confirm": "yes", "config_fingerprint": _fp()})
     task_id = started.headers["location"].rsplit("/", 1)[-1]
 
     assert client.post(f"/app/review-tasks/{task_id}/advance").status_code == 303

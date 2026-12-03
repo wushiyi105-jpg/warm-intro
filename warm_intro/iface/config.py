@@ -6,7 +6,7 @@ PRODUCT = {
     "slug": "warm-intro",
     "pkg": "warm_intro",
     "cn": "引荐台",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "kicker": "双方同意后的引荐草稿",
     "headline": "两边都点头，再把联系方式递过去。",
     "deck": "成员填想找什么、能提供什么；配对理由只引用双方原话，双方同意前联系方式只显示掩码。",

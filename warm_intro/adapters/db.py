@@ -1397,6 +1397,8 @@ class SqlStore:
         result["revision"] = 1
         fields = {"source_match_id": result.get("source_match_id", "")}
         with SessionLocal.begin() as db:
+            if db.get(Record, review_id) is not None:
+                return review_id
             db.add(Record(id=review_id, kind="intro-review", status="ok", fields=fields, result=result))
         return review_id
 

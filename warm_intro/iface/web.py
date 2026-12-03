@@ -37,6 +37,9 @@ SETTINGS_PATH = ROOT / "data" / "settings.json"
 SLUG = str(PRODUCT.get("slug") or "warm-intro")
 settings_store = SettingsStore(SETTINGS_PATH, default_unit="城南共创社")
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
+TEMPLATES.env.globals["config_fingerprint"] = (
+    lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
+)
 TEMPLATES.env.globals["p"] = PRODUCT
 
 LEGACY_FIELDS: list[dict[str, Any]] = [
@@ -461,6 +464,7 @@ def _drive_task(state: dict[str, Any], match: dict[str, Any], config: dict[str, 
     expected = int(state["version"])
     state["version"] = expected + 1
     if state["status"] == "done" and not state.get("review_id"):
+        state["result"]["review_id"] = f"review-{state['task_id']}"
         state["review_id"] = db.store.save_review(state["result"])
     review_task.save_task(state, expected)
     return state
@@ -482,7 +486,7 @@ def review_consent(request: Request, match_id: str):
 
 
 @app.post("/app/matches/{match_id}/ai-review", response_class=HTMLResponse)
-def review_run(request: Request, match_id: str, confirm: str = Form("")):
+def review_run(request: Request, match_id: str, confirm: str = Form(""), config_fingerprint: str = Form("")):
     ai = settings_store.ai_view()
     match = service.get_match_card(match_id)
     if match is None:
@@ -495,6 +499,8 @@ def review_run(request: Request, match_id: str, confirm: str = Form("")):
             error="请先核对发送范围并勾选确认，再发送给模型。",
         )
     config = settings_store.ai_config()
+    if config is None or config_fingerprint != review_task.config_fingerprint(config):
+        return PlainTextResponse("确认页已过期；请重新打开确认页后再发送。", status_code=409)
     if config is None:
         return _review_page(
             request,
