@@ -45,7 +45,7 @@ TEMPLATES.env.globals["current_model"] = lambda: (settings_store.ai_config() or 
 TEMPLATES.env.globals["p"] = PRODUCT
 try:
     _dist_version = __import__("importlib.metadata", fromlist=["version"]).version
-    PRODUCT["version"] = _dist_version(PRODUCT.get("slug") or PRODUCT["name"].lower())
+    PRODUCT["version"] = _dist_version(SLUG)
 except Exception:
     pass
 
@@ -1097,3 +1097,4 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 
 __all__ = ["app"]
+
