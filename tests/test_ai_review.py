@@ -146,3 +146,24 @@ def test_web_review_flow_save_conflict_recover_and_export(tmp_path, monkeypatch)
     assert "引荐处置备忘录" in markdown.text
     assert "恢复后重新保存的正文。" in markdown.text
     assert "W-003" in markdown.text
+
+
+class ObservationPlanner(FakeReviewModel):
+    """同一个决策器，只读上一步工具 observation 决定下一步。"""
+
+    def plan_trace(self, context: dict, history: list[dict]) -> dict:
+        observation = history[-1].get("result") or {}
+        counts = observation.get("counts") or {}
+        if counts.get("pending"):
+            return {"action": "pending_consents", "args": {}, "reason": "先看待回应一方"}
+        return {"action": "finish", "args": {}, "reason": "没有待回应一方"}
+
+
+def test_same_planner_changes_action_when_observation_changes():
+    pending = run_review(service.get_match_card("W-003"), ObservationPlanner(), "fake-model")
+    clean = run_review(service.get_match_card("W-002"), ObservationPlanner(), "fake-model")
+    pending_tools = [step["tool"] for step in pending["tool_trace"]]
+    clean_tools = [step["tool"] for step in clean["tool_trace"]]
+    assert pending_tools[:2] == ["match_context", "pending_consents"]
+    assert clean_tools[:2] == ["match_context", "finish"]
+    assert pending_tools != clean_tools

@@ -31,6 +31,7 @@
     <article class="panel">
       <div class="panel-head"><div><span class="eyebrow">复核前确认</span></div><span class="badge {{ 'good' if ai.configured else 'warn' }}">{{ '模型已配置' if ai.configured else '模型未配置' }}</span></div>
       <p>本次会发送：配对状态、共同议题与理由、双方公开身份/提供/需求标签与原话、意愿记录和统计，以及工具返回。</p>
+      <p>本次请求目的地：<code>{{ destination or ai.base_url or '未配置' }}</code> · 模型：<code>{{ ai.model or '未配置' }}</code></p>
       <p class="fine">不发送邮箱、电话、掩码联系方式、模型 Key、设置和原始表单。模型供应商由你在模型设置里填写。</p>
       <form method="post" action="/app/matches/{{ match.id }}/ai-review">
         <label class="checkline"><input type="checkbox" name="confirm" value="yes" required> 我已核对发送范围，同意让模型读取这些业务字段</label>

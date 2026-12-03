@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text, create_engine, func, inspect, select
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text, create_engine, func, inspect, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from warm_intro.domain._base import DomainError, NotFound, RevisionConflict, now_iso
@@ -1428,8 +1429,19 @@ class SqlStore:
             memo["edited_at"] = edited_at
             result["memo"] = memo
             result["revision"] = current + 1
-            row.result = result
-            row.updated_at = now_iso()
+            changed = cast(CursorResult[Any], db.execute(
+                update(Record)
+                .where(
+                    Record.id == review_id,
+                    Record.kind == "intro-review",
+                    Record.result["revision"].as_integer() == current,
+                )
+                .values(result=result, updated_at=now_iso())
+            ))
+            if changed.rowcount != 1:
+                fresh_row = db.get(Record, review_id)
+                latest = int(dict(fresh_row.result or {}).get("revision", 1)) if fresh_row is not None else current
+                raise ReviewConflict(latest)
         fresh = self.get_review(review_id)
         if fresh is None:
             raise NotFound("复核记录不存在")
