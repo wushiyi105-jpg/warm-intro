@@ -6,10 +6,12 @@ import threading
 
 import pytest
 
-from warm_intro.adapters.db import Record, SessionLocal
+from warm_intro.adapters.db import Base, Record, SessionLocal, engine
 from warm_intro.app import review_task
 
 CONFIG = {"base_url": "https://api.example.com/v1", "model": "fake-model", "api_key": "sk-test"}
+
+Base.metadata.create_all(engine)
 
 
 def _checkpoint(_state, _version):
